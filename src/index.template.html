@@ -1492,12 +1492,11 @@
   function prepTasks(ctx = planCtx()) {
     const t = [
       { id: 'buy', icon: 'gift', t: 'اشترِ بدائلك: علك نعناع بدون سكر، ومسواك' },
-      { id: 'tell', icon: 'users', t: 'أضف شخص يدعمك، وعلّمه بموعد إقلاعك', act: 'supporter', btn: 'أضف شخصك', auto: () => !!(state.supporter && state.supporter.name) },
-      { id: 'remind', icon: 'bell', t: 'فعّل تذكيرات خطتك في تقويم جوالك', act: 'reminders', btn: 'فعّل التذكيرات', auto: () => !!state.remindersSet },
-      { id: 'shield', icon: 'shield', t: 'اكتب خطة لأخطر موقفين عندك', act: 'shieldNew', btn: 'اكتب خطة', auto: () => state.shields.length >= 2 },
       { id: 'cans', icon: 'trash-2', t: ctx.gradual ? 'جهّز علبة وحدة بس لحصة أول يوم' : 'ليلة الإقلاع: تخلّص من كل العلب في البيت والسيارة والشنطة' }
     ];
     if (state.useNRT || (state.dep && state.dep.level === 'high')) t.push({ id: 'med', icon: 'pill', t: state.useNRT ? 'زُر الصيدلي واشترِ بدائل النيكوتين المناسبة لك' : 'اعتمادك عالي: اسأل الصيدلي عن بدائل النيكوتين الطبية', act: 'support', btn: 'اعرف أكثر' });
+    // optional: never the next task, not counted in the plan
+    t.push({ id: 'tell', icon: 'users', when: 'اختياري', t: 'أضف شخص يدعمك، وعلّمه بموعد إقلاعك', act: 'supporter', btn: 'أضف شخصك', opt: true, auto: () => !!(state.supporter && state.supporter.name) });
     return t;
   }
   function isRamadan(d = new Date()) {
@@ -1541,7 +1540,7 @@
     return t;
   }
   function nextTask(tasks, scope) {
-    const undone = tasks.filter(t => !isTaskDone(scope, t));
+    const undone = tasks.filter(t => !t.opt && !isTaskDone(scope, t));
     if (!undone.length) return null;
     const h = new Date().getHours();
     if (h >= 19) { const pm = undone.find(t => t.id === 'pm'); if (pm) return pm; }
@@ -2406,7 +2405,7 @@
     const cp = counterParts(m);
     const scope = taskScope(m);
     const tasks = todayTasks(m);
-    const doneN = tasks.filter(t => isTaskDone(scope, t)).length;
+    const req = tasks.filter(t => !t.opt), doneN = req.filter(t => isTaskDone(scope, t)).length;
     const nxt = (!m.prep && !m.free && audioPlaying(m.day) && tasks.find(t => t.id === 'audio')) || nextTask(tasks, scope);
     const alert = relapseAlert(m);
 
@@ -2460,7 +2459,7 @@
 
     const title = m.prep ? 'خطة التحضير' : 'خطتك اليوم';
     html += `<section class="card plan">
-      <div class="row between" style="margin-bottom:12px"><h2 class="h3">${title}</h2><span class="chip ${doneN === tasks.length ? 'sage' : ''} num">${ar(doneN)} من ${ar(tasks.length)}</span></div>`;
+      <div class="row between" style="margin-bottom:12px"><h2 class="h3">${title}</h2><span class="chip ${doneN === req.length ? 'sage' : ''} num">${ar(doneN)} من ${ar(req.length)}</span></div>`;
     if (nxt && nxt.id === 'audio') {
       html += `<div class="next-task ${justArrived ? 'arriving' : ''}">
         <div class="xs sage bold">${ic('headphones', 'xs')} مهمتك التالية — رسالة اليوم ${ar(m.day)}</div>
@@ -3445,7 +3444,7 @@
       const st = new Date(D.start).getTime(), now = Date.now(), prepDays = st > now ? Math.max(1, Math.round((new Date(st).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5)) : 0;
       const g = D.quitMode === 'gradual';
       const ctx = planCtx({ gradual: g, triggers: D.triggers, reasons: D.reasons, daily: D.dailyPouches });
-      const first = prepDays ? prepTasks(ctx).slice(0, 3) : planTasks(1, ctx).slice(0, 3);
+      const first = prepDays ? prepTasks(ctx).filter(t => !t.opt).slice(0, 3) : planTasks(1, ctx).slice(0, 3);
       body = `<div><h2 class="h1">هذي خطتك</h2><p class="body">${esc(D.name) ? esc(D.name) + '، ' : ''}كل اللي عليك الخطوة الجاية بس.</p></div>
         <div class="card col" style="gap:0;padding:6px 16px">
           ${prepDays ? `<div class="plan-row"><span class="ibox sm">${ic('calendar', 'sm')}</span><div class="grow"><div class="small bold">التحضير — ${daysW(prepDays)}</div><div class="xs muted">بدائل، شخص داعم، وخطط لمواقفك</div></div></div>` : ''}
