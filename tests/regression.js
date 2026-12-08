@@ -1,0 +1,99 @@
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+(async () => {
+  fs.mkdirSync('tests/output', { recursive: true });
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errs = [], R = [];
+  const ok = (name, cond, extra = '') => R.push((cond ? 'PASS ' : 'FAIL ') + name + (extra ? ' :: ' + extra : ''));
+  p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !/fonts/.test(m.text())) errs.push('CONSOLE ' + m.text()); });
+  const shot = async (n, full) => { await p.waitForTimeout(400); await p.screenshot({ path: `tests/output/${n}.png`, fullPage: !!full }); };
+  const tab = async t => { await p.evaluate(() => { if (!document.getElementById('sheet-layer').hidden) closeSheet(); state.badgesSeen = BADGES.map(b => b.id); document.querySelectorAll('.celebrate').forEach(e => e.remove()); }); await p.click(`.tab[data-tab="${t}"]`); await p.waitForTimeout(250); };
+  await p.goto((process.env.NAQA_URL || 'http://localhost:8765/index.html')); await p.waitForTimeout(600);
+  ok('no age gate', !(await p.isDisabled('[data-action="onbNext"]')) && !(await p.$('[data-action="onbAge"]')));
+  ok('dark is default', await p.evaluate(() => document.documentElement.dataset.theme === 'dark' && state.theme === 'dark'));
+  await p.fill('#o-name', 'سالم'); await shot('00-welcome');
+  await p.click('[data-action="onbNext"]');
+  await p.click('[data-action="onbTTFU"][data-v="0"]'); await p.click('[data-action="onbNight"]');
+  await p.fill('#o-daily', '20'); await p.fill('#o-mg', '16');
+  await p.click('[data-action="onbTrig"][data-v="coffee"]'); await p.click('[data-action="onbTrig"][data-v="gaming"]');
+  await shot('01-usage', true); await p.click('[data-action="onbNext"]');
+  await shot('02-path');
+  ok('high dependence detected', (await p.textContent('#onb-body')).includes('عالٍ'));
+  await p.click('[data-action="onbMode"][data-v="cold_turkey"]'); await p.click('[data-action="onbNRT"]'); await p.click('[data-action="onbNext"]');
+  await p.click('[data-action="onbReason"][data-v="من أجل عائلتي"]'); await shot('02b-why', true); await p.click('[data-action="onbNext"]');
+  await p.click('[data-action="onbQuit"][data-v="d3"]'); await p.click('[data-action="onbNext"]'); await shot('03-plan');
+  ok('onboarding has 5 steps', (await p.$$eval('#onb-steps i', a => a.length)) === 5);
+  await p.click('[data-action="onbFinish"]'); await p.waitForTimeout(600);
+  const big = await p.textContent('[data-live="big"]');
+  ok('prep countdown says 3 days', big.trim() === '٣', big);
+  await shot('04-prep');
+
+  // Bug 1: export/import roundtrip keeps data
+  await p.click('[data-action="quitNow"]'); await p.waitForTimeout(400);
+  await p.evaluate(() => { state.supporter = { name: 'فهد', phone: '' }; state.shields.push({ when: 'شربت قهوتي', then: 'علك' }); state.letter = 'رسالة طويلة للاختبار هنا'; save(); });
+  const snap = () => p.evaluate(() => JSON.stringify({ n: state.name, r: state.reasons, t: state.triggers, s: state.supporter, sh: state.shields.length, l: state.letter, nrt: state.useNRT, th: state.theme }));
+  const dataBefore = await snap();
+  fs.writeFileSync('tests/output/backup.json', await p.evaluate(() => JSON.stringify(state)));
+  await p.evaluate(() => { state.name = 'X'; state.reasons = []; save(); });
+  await p.setInputFiles('#import-file', 'tests/output/backup.json'); await p.waitForTimeout(500);
+  const dataAfter = await snap();
+  ok('import restores all data', dataBefore === dataAfter, dataAfter);
+
+  // Bug 2: editing the goal must not reset the plan
+  await p.evaluate(() => { state.startDateISO = new Date(Date.now() - 9.4 * 864e5).toISOString(); state.badgesSeen = ['h24', 'h72', 'd7']; state.askedMissed = dateKey(); save(); });
+  await p.reload(); await p.waitForTimeout(600);
+  const hBefore = await p.evaluate(() => state.history.length + '|' + state.startDateISO);
+  await tab('me'); await p.click('#view-me [data-action="editGoal"]'); await p.fill('#o-gname', 'عطر');
+  await p.click('[data-action="onbNext"]'); await p.click('[data-action="onbNext"]'); await p.click('[data-action="onbFinish"]'); await p.waitForTimeout(400);
+  const hAfter = await p.evaluate(() => state.history.length + '|' + state.startDateISO);
+  ok('editing goal keeps plan', hBefore === hAfter, hBefore + ' vs ' + hAfter);
+
+  // Bug 3: taper hold keeps the day and the allowance
+  await p.evaluate(() => { state.quitMode = 'gradual'; for (let i = 1; i <= 3; i++) { const d = new Date(); d.setDate(d.getDate() - i); state.taperDailyLogs[dateKey(d)] = 30; } state.alertAck = ''; save(); });
+  await tab('today');
+  const before = await p.evaluate(() => { const m = metrics(); return m.day + '/' + m.allowed; });
+  const hasHold = await p.isVisible('[data-action="taperHold"]'); ok('hold card shows', hasHold);
+  if (hasHold) await p.click('[data-action="taperHold"]');
+  const after = await p.evaluate(() => { const m = metrics(); return m.day + '/' + m.allowed; });
+  ok('hold keeps day and allowance', before === after, before + ' -> ' + after);
+  await shot('05-gradual', true);
+
+  // Bug 4: gradual after day 30 shows the real nicotine-free time
+  await p.evaluate(() => { state.startDateISO = new Date(Date.now() - 31 * 864e5).toISOString(); state.taperHold = null; save(); });
+  await tab('journey'); await tab('today');
+  const lbl = await p.textContent('[data-live="lbl"]'), big2 = await p.textContent('[data-live="big"]'), unit2 = await p.textContent('[data-live="unit"]');
+  ok('gradual free counter honest', !(big2.includes('٣١') || big2.includes('٣٠')), lbl + ' ' + big2 + ' ' + unit2);
+
+  // Bug 5: one logging path in gradual zero days
+  await p.evaluate(() => { state.startDateISO = new Date(Date.now() - 28.3 * 864e5).toISOString(); save(); });
+  await tab('journey'); await tab('today');
+  ok('single log path day 29 gradual', !(await p.isVisible('[data-action="usedPouch"]')) && await p.isVisible('[data-action="taperAdd"]'));
+
+  // Cold mode screens
+  await p.evaluate(() => { state.quitMode = 'cold_turkey'; state.startDateISO = new Date(Date.now() - 12.2 * 864e5).toISOString(); state.badgesSeen = BADGES.filter(b => b.ok(metrics())).map(b => b.id); state.lastBackup = 0; state.backupNudge = ''; save(); });
+  await tab('journey'); await tab('today'); await shot('06-today'); await shot('06-today-full', true);
+  const cap = await p.textContent('#view-today .hero-body p.small');
+  ok('caption counts completed days', cap.includes('١٢'), cap);
+  await p.click('#rest-tasks summary'); await shot('07-rest-open', true);
+  await p.click('#view-today [data-action="settings"]'); await shot('08-settings', true);
+  await p.click('#sheet-body [data-action="reminders"]'); await shot('09-reminders');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#rm-go')]);
+  const ics = fs.readFileSync(await dl.path(), 'utf8');
+  ok('ics generated', ics.includes('BEGIN:VEVENT') && ics.includes('RRULE:FREQ=DAILY'));
+  fs.writeFileSync('tests/output/reminders.ics', ics);
+  await tab('journey'); await shot('10-journey', true); await p.click('[data-action="jBody"]'); await p.waitForTimeout(400); ok('body sheet opens', await p.isVisible('#sheet-body .timeline')); await p.evaluate(() => closeSheet()); await p.waitForTimeout(350);
+  await p.click('[data-action="jWeek"][data-n="3"]'); await p.waitForTimeout(400); ok('week sheet lists 7 days', (await p.$$eval('#sheet-body [data-action="openDay"]', e => e.length)) === 7);
+  await p.click('#sheet-body [data-action="openDay"] >> nth=0'); await p.waitForTimeout(400); await p.evaluate(() => closeSheet()); await p.waitForTimeout(350);
+  await p.click('#view-journey .tile >> nth=2'); await p.click('#view-journey .day-peek'); await p.waitForTimeout(300); await p.evaluate(() => closeSheet());
+  await p.evaluate(() => { state.theme = 'dark'; save(); applyTheme(); });
+  await tab('today'); await shot('11-dark');
+  const txt = await p.evaluate(() => document.body.innerText);
+  ok('no wrong duals', !/[٠-٩]+ (يومان|ساعتان)|بعد يومان/.test(txt));
+  const ov = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok('no overflow', ov === 0);
+  console.log(R.join('\n')); console.log(errs.join('\n') || 'NO ERRORS');
+  if (errs.length || R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+  await b.close();
+})();

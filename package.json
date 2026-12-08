@@ -3,6 +3,10 @@
   "version": "2.0.0",
   "private": true,
   "description": "نَقَاء — رفيق للتحرر من أظرف النيكوتين في ٣٠ يوماً (PWA)",
-  "scripts": { "build": "node scripts/build.js" },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "serve": "python3 -m http.server 8765",
+    "test": "node tests/regression.js && node tests/click-all.js"
+  },
   "devDependencies": { "lucide-static": "0.460.0" }
 }
