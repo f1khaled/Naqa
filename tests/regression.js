@@ -111,6 +111,15 @@ const fs = require('fs');
   await p.evaluate(() => { state.startDateISO = new Date(Date.now() + 2.5 * 864e5).toISOString(); save(); go('journey'); });
   ok('prep: every day is locked', (await p.$$eval('#jmap .mnode.done, #jmap .mnode[data-day].cur', e => e.length)) === 0 && await p.isVisible('#jmap .mnode.cur[data-tab="today"]'));
   await p.evaluate(() => { state.startDateISO = new Date(Date.now() - 12.2 * 864e5).toISOString(); save(); });
+  // SOS session: breathing and the 'I made it' button fit on one screen; reminder keeps breathing behind
+  await tab('sos'); await p.click('#view-sos [data-action="sessionStart"]'); await p.waitForTimeout(1500);
+  const fit = await p.evaluate(() => { const v = el => { const r = document.querySelector(el).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }; return v('#br-orb') && v('[data-action="sessionWon"]') && v('#ss-timer'); });
+  ok('session fits one screen', fit);
+  const tm = await p.textContent('#ss-timer');
+  ok('timer has no leading zero', /^[٠-٩]:[٠-٩]{2}$/.test(tm) && !tm.startsWith('٠'), tm);
+  await p.click('[data-action="sessionRemind"]'); await p.waitForTimeout(2200);
+  ok('reminder opens over breathing', await p.isVisible('#sheet-body') && await p.evaluate(() => !!br.timer));
+  await p.evaluate(() => { closeSheet(); closeSession(); }); await p.waitForTimeout(400);
   await p.evaluate(() => { state.theme = 'dark'; save(); applyTheme(); });
   await tab('today'); await shot('11-dark');
   const txt = await p.evaluate(() => document.body.innerText);

@@ -1023,6 +1023,29 @@
     .rv-row:last-child { border-bottom: 0; }
     .rv-count { gap: 10px; }
     .rv-cta { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--sage-soft); color: var(--sage-ink); font-size: 14px; font-weight: 600; text-align: right; }
+    /* =========================================================
+       SOS v13 — one big start, a clean list, a calm session
+       ========================================================= */
+    .sos-hero { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 20px 22px; }
+    .sos-hero .sos-orb { margin: 6px auto; }
+    .sos-orb .h3 { font-size: 22px; font-weight: 800; color: var(--ink); }
+    .sos-orb .xs { color: var(--ink-2); font-weight: 600; }
+    .list-head { margin: 6px 16px -8px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
+    a.list-row { color: inherit; text-decoration: none; }
+    .list-row .ibox.sm { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
+    #view-sos .list-row .s { line-height: 1.55; margin-top: 1px; }
+    .session { overflow-y: auto; }
+    .session-inner { min-height: 100%; min-height: 100dvh; gap: 12px; }
+    .ss-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; }
+    .ss-timer { font-size: 44px; font-weight: 200; color: #fff; line-height: 1.05; letter-spacing: 1px; }
+    .ss-phase { margin-top: 4px; font-size: 13px; font-weight: 600; color: rgba(234, 247, 244, .78); }
+    .session .wave-svg { height: 64px; }
+    .ss-center { flex: 1; display: grid; place-items: center; min-height: 250px; }
+    .session .breath-stage { width: 250px; height: 250px; margin: 0; }
+    .session .breath-orb { width: 150px; height: 150px; }
+    .ss-tools { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+    .ss-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 16px; border-radius: 99px; background: rgba(255, 255, 255, .1); color: #fff; font-size: 14px; font-weight: 600; }
+    .ss-link:active { transform: scale(.97); }
   </style>
 </head>
 <body>
@@ -1047,28 +1070,19 @@
   <!-- Full-screen SOS session -->
   <section id="session" class="session" hidden role="dialog" aria-modal="true" aria-label="جلسة ٣ دقائق">
     <div class="session-inner">
-      <div class="row between">
-        <button class="btn sm" data-action="sessionEnd"><i data-i="x" class="sm"></i>إنهاء</button>
-        <div class="center">
-          <div class="xs muted">جلسة ٣ دقايق</div>
-          <div id="ss-timer" class="timer-big num">٠٣:٠٠</div>
-        </div>
+      <div class="ss-top">
+        <button class="icon-btn" data-action="sessionEnd" aria-label="إنهاء الجلسة"><i data-i="x" class="sm"></i></button>
+        <div class="center"><div id="ss-timer" class="ss-timer num">٣:٠٠</div><div id="ss-phase" class="ss-phase">الرغبة تزيد — تنفّس معها ولا تقاومها</div></div>
         <button class="icon-btn" data-action="sessionPause" id="ss-pause" aria-label="إيقاف مؤقت"><i data-i="pause" class="sm"></i></button>
       </div>
-
-      <div class="card tight">
-        <svg id="ss-wave" class="wave-svg" viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <p id="ss-phase" class="small center bold" style="margin:6px 0 0">الرغبة تزيد — تنفّس معها ولا تقاومها</p>
+      <svg id="ss-wave" class="wave-svg" viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="ss-center">
+        <div class="breath-stage"><div class="breath-ring"></div><div class="breath-orb" id="br-orb"><span class="ph" id="br-ph">استعد</span><span class="sec num" id="br-sec"></span></div></div>
       </div>
-
-      <div class="seg" role="tablist" id="ss-tools">
-        <button data-action="sessionTool" data-tool="breath" aria-pressed="true">تنفّس</button>
-        <button data-action="sessionTool" data-tool="remind" aria-pressed="false">تذكير</button>
+      <div class="ss-tools">
+        <button class="ss-link" data-action="breathCycle" id="ss-pattern"></button>
+        <button class="ss-link" data-action="sessionRemind"><i data-i="heart" class="xs"></i>ذكّرني ليش بدأت</button>
       </div>
-
-      <div id="ss-tool-breath" class="col"></div>
-      <div id="ss-tool-remind" class="col" hidden></div>
-
       <button class="btn grad block" data-action="sessionWon"><i data-i="shield-check" class="sm"></i>عدّيت الرغبة</button>
     </div>
   </section>
@@ -1317,10 +1331,9 @@
     'أتصل بشخص يدعمني'
   ];
   const ALTS = [
-    { icon: 'glass-water', t: 'ماء مثلج', d: 'رشفات بطيئة من ماء مثلج تبرّد اللثة وتشغل الفم، وتمنحك دقيقة لتعبر ذروة الرغبة.' },
-    { icon: 'feather', t: 'مسواك', d: 'المسواك يشغل الفم واليد بحركة صحية، ويعطي اللثة إحساساً بالانتعاش.' },
-    { icon: 'wind', t: 'علكة نعناع', d: 'علكة نعناع خالية من السكر تمنح برودة المنثول التي اعتادتها لثتك — دون نيكوتين.' },
-    { icon: 'footprints', t: 'مشي دقيقتين', d: 'الحركة تكسر الموقف وتخفف حدة الرغبة؛ دقيقتان تكفيان لتغيير حالتك.' }
+    { icon: 'glass-water', t: 'ماي بارد', d: 'رشفات بطيئة تبرّد اللثة وتشغل فمك لين تعدّي القمّة.' },
+    { icon: 'candy', t: 'علكة نعناع أو مسواك', d: 'تعطي فمك البرودة اللي متعوّد عليها — بدون نيكوتين.' },
+    { icon: 'footprints', t: 'امشِ دقيقتين', d: 'غيّر مكانك. الحركة تكسر الموقف وتخفف الرغبة.' }
   ];
   const QUOTES = [
     'أنت لا تخسر شيئاً بتركه؛ أنت تستعيد ما أخذه منك.',
@@ -1677,9 +1690,9 @@
   }
 
   const BREATHS = {
-    '478': { t: '٤-٧-٨', d: 'شهيق ٤ • حبس ٧ • زفير ٨', ph: [['شهيق', 4, 1.32], ['احبس', 7, 1.32], ['زفير', 8, .86]] },
-    box: { t: 'الصندوق', d: 'شهيق ٤ • حبس ٤ • زفير ٤ • حبس ٤', ph: [['شهيق', 4, 1.32], ['احبس', 4, 1.32], ['زفير', 4, .86], ['احبس', 4, .86]] },
-    sigh: { t: 'التنهيدة', d: 'شهيقان متتاليان ثم زفير طويل', ph: [['شهيق', 2, 1.2], ['شهيق أعمق', 1, 1.36], ['زفير طويل', 6, .86]] }
+    '478': { t: '٤-٧-٨', d: 'شهيق ٤، احبس ٧، زفير ٨', ph: [['شهيق', 4, 1.32], ['احبس', 7, 1.32], ['زفير', 8, .86]] },
+    box: { t: 'الصندوق', d: 'شهيق ٤، احبس ٤، زفير ٤، احبس ٤', ph: [['شهيق', 4, 1.32], ['احبس', 4, 1.32], ['زفير', 4, .86], ['احبس', 4, .86]] },
+    sigh: { t: 'التنهيدة', d: 'شهيقين ورا بعض، وزفير طويل', ph: [['شهيق', 2, 1.2], ['شهيق أعمق', 1, 1.36], ['زفير طويل', 6, .86]] }
   };
 
   /* =========================================================
@@ -2686,35 +2699,34 @@
   RENDER.sos = function () {
     const m = metrics();
     const last = state.cravings.slice().sort((a, b) => b.ts - a.ts)[0];
+    const sp = state.supporter || {};
+    const row = (icon, t, sub, attrs, tone = '', chev = true) => `<${attrs ? (attrs.startsWith('href') ? 'a' : 'button') : 'div'} class="list-row" ${attrs || ''}>
+      <span class="ibox sm ${tone}">${ic(icon, 'sm')}</span><div class="grow"><div class="t">${t}</div><div class="s">${sub}</div></div>${attrs && chev ? ic('chevron-left', 'sm muted') : ''}
+    </${attrs ? (attrs.startsWith('href') ? 'a' : 'button') : 'div'}>`;
     $('#view-sos').innerHTML = `
-      <header class="topbar"><div><p class="eyebrow">الرغبة توصل قمّتها وتخف خلال دقايق</p><h1 class="h1">نجدة</h1></div></header>
+      <header class="topbar"><h1 class="h1">نجدة</h1></header>
       <section class="card sos-hero">
         <h2 class="h2">جتك رغبة الحين؟</h2>
-        <p class="small muted" style="margin:6px auto 0;max-width:300px">لا تقاومها لحالك. ٣ دقايق تنفّس، وبتشوفها تخف.</p>
-        <button class="sos-orb" data-action="sessionStart" aria-label="ابدأ جلسة ٣ دقائق">
-          ${ic('wind', 'xl')}<span class="h3">ابدأ ٣ دقايق</span><span class="xs ink2">تنفّس معي</span>
+        <button class="sos-orb" data-action="sessionStart" aria-label="ابدأ جلسة تنفّس ٣ دقائق">
+          ${ic('wind', 'xl')}<span class="h3">ابدأ</span><span class="xs">٣ دقايق تنفّس</span>
         </button>
-        <div class="row wrap" style="justify-content:center;gap:8px">
-          <span class="chip sage">${ic('shield-check', 'xs')} ${m.won ? 'عدّيت ' + wavesW(m.won) : 'ما سجّلت رغبات للحين'}</span>
-          ${last ? `<span class="chip">${ic('clock', 'xs')} آخر رغبة قبل ${fmtDur((m.now - last.ts) / 36e5)}</span>` : ''}
-        </div>
+        <p class="small ink2" style="margin:0">الرغبة تخف خلال دقايق — خلّنا نعدّيها سوا</p>
+        ${m.won ? `<p class="xs sage bold" style="margin:8px 0 0">${ic('shield-check', 'xs')} عدّيت ${wavesW(m.won)}${last ? ' — آخرها قبل ' + fmtDur((m.now - last.ts) / 36e5) : ''}</p>` : ''}
       </section>
 
-      ${supporterButton()}
+      <p class="list-head">أو جرّب الحين</p>
+      <div class="list">
+        ${sp.name ? row('message-circle-heart', 'راسل ' + esc(sp.name), 'رسالة جاهزة في واتساب', `href="${supporterLink()}" target="_blank" rel="noopener"`, 'sand')
+                  : row('users', 'أضف شخص يدعمك', 'يوصله طلبك بلمسة وقت الرغبة', 'data-action="supporter"', 'sand')}
+        ${ALTS.map(a => row(a.icon, a.t, a.d)).join('')}
+      </div>
 
-      <section class="card">
-        <div class="card-head"><span class="ibox">${ic('hand-heart')}</span><div class="grow"><h2 class="h3">بدائل فورية للفم واليد</h2><p class="xs muted" style="margin:0">اختر واحد وطبّقه الحين</p></div></div>
-        <div class="grid-4">${ALTS.map((a, i) => `<button class="opt" data-action="alt" data-idx="${i}" aria-pressed="false">${ic(a.icon)}<span>${a.t}</span></button>`).join('')}</div>
-        <div id="alt-box" class="callout sage small" style="margin-top:12px;line-height:1.8" hidden></div>
-      </section>
-
-      <details class="more more-card"><summary>المزيد ${ic('chevron-down', 'xs')}</summary>
-        <div class="col" style="margin-top:12px">
-          <button class="btn block" data-action="symptoms">${ic('activity', 'sm')} اللي أحس فيه طبيعي؟</button>
-          ${supportCallout()}
-          <button class="btn block" data-action="logCraving">${ic('pen-line', 'sm')} سجّل رغبة مرّت عليك</button>
-        </div>
-      </details>`;
+      <p class="list-head">أدوات</p>
+      <div class="list">
+        ${row('pen-line', 'سجّل رغبة مرّت عليك', 'عشان تعرف متى وليش تجيك', 'data-action="logCraving"')}
+        ${row('activity', 'اللي أحس فيه طبيعي؟', 'أعراض الانسحاب وكم تطوّل', 'data-action="symptoms"')}
+        ${row('pill', 'بدائل النيكوتين والصيدلي', 'ما يلزمك تعتمد على إرادتك بس', 'data-action="support"')}
+      </div>`;
   };
 
   /* =========================================================
@@ -3022,7 +3034,7 @@
       $('#oc-out', body).innerHTML = `
         <button class="opt" data-out="won" aria-pressed="${o.outcome === 'won'}">${ic('shield-check', 'lg')}<span>عدّيتها</span></button>
         <button class="opt rose" data-out="slip" aria-pressed="${o.outcome === 'slip'}">${ic('rotate-ccw', 'lg')}<span>تعثّرت</span></button>`;
-      $('#oc-trig', body).innerHTML = TRIGGERS.map(t => `<button class="opt" data-trig="${t.id}" aria-pressed="${o.trigger === t.id}">${ic(t.icon, 'sm')}<span>${t.t}</span></button>`).join('');
+      $('#oc-trig', body).innerHTML = TRIGGERS.map(t => `<button class="opt inline" data-trig="${t.id}" aria-pressed="${o.trigger === t.id}">${ic(t.icon, 'sm')}${t.t}</button>`).join('');
       $('#oc-int', body).innerHTML = [1, 2, 3].map(v => `<button data-int="${v}" aria-pressed="${o.intensity === v}">${INTENSITY[v]}</button>`).join('');
       $('#oc-slip', body).hidden = o.outcome !== 'slip';
       $('#oc-save', body).className = 'btn block ' + (o.outcome === 'won' ? 'grad' : 'sand');
@@ -3032,11 +3044,11 @@
       <h2 class="h2">${opts.title || 'كيف خلصت الرغبة؟'}</h2>
       <div class="grid-2" id="oc-out"></div>
       <p class="xs muted" style="margin:0">وش اللي جابها؟</p>
-      <div class="grid-3" id="oc-trig"></div>
+      <div class="row wrap" id="oc-trig" style="gap:8px"></div>
       <p class="xs muted" style="margin:0">قوّتها</p>
       <div class="seg" id="oc-int"></div>
       <div id="oc-slip" class="col" hidden>
-        <div class="callout sand small" style="line-height:1.85">${ic('hand-heart', 'xs')} التعثّر ما يمسح اللي بنيته. ما بنصفّر عدّادك — بنحسب ظرف واحد بس ونتعلّم منه.</div>
+        <div class="callout sand small" style="line-height:1.85">${ic('hand-heart', 'xs')} التعثّر ما يمسح اللي بنيته، وعدّادك ما يتصفّر — بس هاليوم ما ينحسب من أيامك النظيفة. اكتب وش صار عشان تتعلّم منه.</div>
         <textarea class="input" id="oc-lesson" rows="3" maxlength="300" placeholder="وش بتسوي غير المرة الجاية؟"></textarea>
       </div>
       <input class="input" id="oc-note" maxlength="120" placeholder="ملاحظة (اختياري): كيف عدّيتها؟" />
@@ -3065,12 +3077,12 @@
      SOS SESSION
      ========================================================= */
   const SESSION_LEN = 180;
-  const sess = { end: 0, left: SESSION_LEN, paused: false, timer: null, tool: 'breath' };
+  const sess = { end: 0, left: SESSION_LEN, paused: false, timer: null };
   const waveF = t => (t / 50) * Math.exp(1 - t / 50); // peaks at 50s
   function sessionStart() {
     sess.left = SESSION_LEN; sess.paused = false; sess.end = Date.now() + SESSION_LEN * 1000;
     $('#session').hidden = false; document.body.style.overflow = 'hidden';
-    setSessionTool('breath');
+    renderBreath(); breathStart();
     drawWave(0);
     clearInterval(sess.timer); sess.timer = setInterval(sessionTick, 250);
     sessionTick(); buzz(20);
@@ -3078,34 +3090,27 @@
   function sessionTick() {
     if (!sess.paused) sess.left = Math.max(0, (sess.end - Date.now()) / 1000);
     const s = Math.ceil(sess.left);
-    $('#ss-timer').textContent = ar(pad2(Math.floor(s / 60)) + ':' + pad2(s % 60));
+    $('#ss-timer').textContent = ar(Math.floor(s / 60) + ':' + pad2(s % 60));
     const t = SESSION_LEN - sess.left;
     drawWave(t);
     $('#ss-phase').textContent = t < 35 ? 'الرغبة تزيد — تنفّس معها ولا تقاومها' : t < 70 ? 'أنت في القمّة — أكثر من كذا ما بتزيد' : sess.left > 0 ? 'الرغبة تخف — كمّل' : 'عدّيتها.';
     if (sess.left <= 0) { clearInterval(sess.timer); sess.timer = null; finishSession(true); }
   }
   function drawWave(t) {
-    const W = 320, H = 110, pad = 8;
+    const W = 320, H = 64, pad = 8;
     const x = s => W - pad - (s / SESSION_LEN) * (W - pad * 2);
-    const y = v => H - 14 - v * (H - 34);
+    const y = v => H - 8 - v * (H - 20);
     let d = '';
     for (let s = 0; s <= SESSION_LEN; s += 3) d += (s ? 'L' : 'M') + x(s).toFixed(1) + ',' + y(waveF(s)).toFixed(1);
     let dp = '';
     for (let s = 0; s <= t; s += 2) dp += (s ? 'L' : 'M') + x(s).toFixed(1) + ',' + y(waveF(s)).toFixed(1);
     const cx = x(t), cy = y(waveF(t));
     $('#ss-wave').innerHTML = `
-      <path d="${d} L${x(SESSION_LEN)},${H - 14} L${x(0)},${H - 14} Z" fill="var(--sage-soft)"/>
+      <path d="${d} L${x(SESSION_LEN)},${H - 8} L${x(0)},${H - 8} Z" fill="var(--sage-soft)"/>
       <path d="${d}" fill="none" stroke="var(--line-2)" stroke-width="2" stroke-dasharray="3 5"/>
       ${dp ? `<path d="${dp}" fill="none" stroke="var(--sage)" stroke-width="2.5" stroke-linecap="round"/>` : ''}
-      <line x1="${x(50)}" x2="${x(50)}" y1="${y(1) - 4}" y2="${H - 14}" stroke="var(--sand)" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>
+      <line x1="${x(50)}" x2="${x(50)}" y1="${y(1) - 4}" y2="${H - 8}" stroke="var(--sand)" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>
       <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="var(--sand)" stroke="var(--surface)" stroke-width="2"/>`;
-  }
-  function setSessionTool(tool) {
-    sess.tool = tool;
-    $$('#ss-tools button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool));
-    ['breath', 'remind'].forEach(t => { $('#ss-tool-' + t).hidden = t !== tool; });
-    if (tool === 'breath') { renderBreath(); breathStart(); } else breathStop();
-    if (tool === 'remind') renderRemind();
   }
   function finishSession(auto) {
     breathStop();
@@ -3117,27 +3122,25 @@
     $('#session').hidden = true; document.body.style.overflow = '';
     if (currentTab === 'sos') rerender();
   }
-  function renderRemind() {
-    const m = metrics();
-    $('#ss-tool-remind').innerHTML = `
-      <div class="grid-2">
-        <div class="stat"><span class="l">صبرك لين الحين</span><div class="v num">${fmtDur(m.H)}</div></div>
-        <div class="stat"><span class="l">قربت من مكافأتك</span><div class="v num">${nf(Math.floor(m.goalPct))}٪</div></div>
-      </div>
-      <div class="callout sage small" style="line-height:1.9">جسمك نجا من <b>${nf(Math.floor(m.avoided))}</b> ظرف و<b>${nf(Math.round(m.mg))}</b> ملغ نيكوتين، ووفّرت <b>${nf(m.saved, 1)} ${esc(state.currency)}</b> نحو «${esc(state.goalName)}». تستاهل ٣ دقايق عابرة إنك تضيّع كل هذا؟</div>
+  // "remind me why": a sheet over the session — the breathing keeps going behind it
+  function openRemind() {
+    const m = metrics(), letter = (state.letter || '').trim();
+    openSheet(`
+      <div class="row"><span class="ibox sand">${ic('heart')}</span><h2 class="h2 grow">تذكّر ليش بدأت</h2></div>
+      ${state.reasons.length ? `<div class="list" style="box-shadow:none">${state.reasons.map(r => `<div class="list-row"><span class="ibox sm">${ic('check', 'sm')}</span><div class="t grow">${esc(r)}</div></div>`).join('')}</div>` : ''}
+      ${letter ? `<div class="card flat"><div class="callout-title">${ic('mail', 'xs')} رسالة منك لك</div><p class="letter">${esc(letter)}</p></div>` : ''}
+      ${m.avoided >= 1 ? `<div class="callout sage small" style="line-height:1.9">${ic('sparkles', 'xs')} من يوم إقلاعك: جسمك نجا من <b>${nf(Math.floor(m.avoided))}</b> ظرف، ووفّرت <b>${nf(m.saved, 0)} ${esc(state.currency)}</b>.</div>` : ''}
       ${supporterButton()}
-      ${state.reasons.length ? `<div class="card tight flat"><div class="callout-title sand">${ic('heart', 'xs')} أسبابك</div><div class="col" style="gap:6px">${state.reasons.map(r => `<div class="row small">${ic('check', 'xs sage')} ${esc(r)}</div>`).join('')}</div></div>` : ''}
-      ${(state.letter || '').trim() ? `<div class="card flat"><div class="callout-title">${ic('mail', 'xs')} رسالة منك إليك</div><p class="letter">${esc(state.letter)}</p></div>` : `<button class="btn soft block" data-action="openLetter">${ic('pen-line', 'sm')} اكتب رسالة لنفسك تقراها هنا</button>`}`;
+      ${letter ? '' : `<button class="btn soft block" data-action="openLetter">${ic('pen-line', 'sm')} اكتب رسالة لنفسك تقراها هنا</button>`}
+      <button class="btn block" data-action="closeSheet">${ic('wind', 'sm')} رجوع للتنفّس</button>`);
   }
 
   /* Breathing */
   const br = { timer: null, phase: 0, sec: 0, cycles: 0 };
   function renderBreath() {
-    const p = BREATHS[state.breathPattern] || BREATHS['478'];
-    $('#ss-tool-breath').innerHTML = `
-      <div class="seg">${Object.entries(BREATHS).map(([k, v]) => `<button data-action="breathPattern" data-v="${k}" aria-pressed="${state.breathPattern === k}">${v.t}</button>`).join('')}</div>
-      <div class="breath-stage"><div class="breath-ring"></div><div class="breath-orb" id="br-orb"><span class="ph" id="br-ph">استعد</span><span class="sec num" id="br-sec"></span></div></div>
-      <p class="xs muted center" style="margin:0">${p.d} — <span id="br-cycles">${br.cycles ? 'دورات: ' + nf(br.cycles) : 'اتبع الدائرة'}</span></p>`;
+    const p = BREATHS[state.breathPattern] || BREATHS['478'], b = $('#ss-pattern');
+    if (b) { b.innerHTML = `${ic('refresh-cw', 'xs')} تنفّس ${p.t}`; b.setAttribute('aria-label', 'طريقة التنفّس ' + p.t + ' — اضغط للتغيير'); }
+    $('#br-ph').textContent = 'استعد'; $('#br-sec').textContent = '';
   }
   function breathStart() {
     breathStop();
@@ -3156,7 +3159,7 @@
       br.sec++;
       if (br.sec >= secs) {
         br.sec = 0; br.phase++;
-        if (br.phase >= p.ph.length) { br.phase = 0; br.cycles++; state.stats.breathCycles++; save(false); const c = $('#br-cycles'); if (c) c.textContent = 'دورات: ' + nf(br.cycles); }
+        if (br.phase >= p.ph.length) { br.phase = 0; br.cycles++; state.stats.breathCycles++; save(false); }
       }
     };
     step(); br.timer = setInterval(step, 1000);
@@ -3458,28 +3461,27 @@
     onbQuit: el => { readOnbInputs(); onb.draft.quitChoice = el.dataset.v; if (el.dataset.v !== 'custom') onb.draft.start = toLocalInput(quitChoiceDate(el.dataset.v)); buzz(); renderOnb(); },
     openDay: el => openDay(+el.dataset.day),
     openBadge: el => openBadge(el.dataset.id),
-    alt: el => {
-      const a = ALTS[+el.dataset.idx]; $$('[data-action="alt"]').forEach(b => b.setAttribute('aria-pressed', b === el));
-      const box = $('#alt-box'); box.hidden = false; box.innerHTML = `${ic(a.icon, 'xs')} ${a.d}`; buzz();
-    },
     openReasons, openLetter,
     logCraving: () => openOutcome({ src: 'manual', title: 'سجّل رغبة مرّت عليك' }),
     shieldEdit: el => openShieldEditor(+el.dataset.idx),
     shieldQuick: el => { state.shields.push({ when: el.dataset.w, then: SHIELD_THEN[0] }); save(); openShieldEditor(state.shields.length - 1); },
     shieldDel: el => { state.shields.splice(+el.dataset.idx, 1); save(); rerender(); toast('انحذفت الخطة', 'trash-2'); },
-    sessionStart, sessionTool: el => setSessionTool(el.dataset.tool),
+    sessionStart, sessionRemind: () => openRemind(),
     sessionPause: () => {
       sess.paused = !sess.paused;
       if (!sess.paused) sess.end = Date.now() + sess.left * 1000;
       $('#ss-pause').innerHTML = ic(sess.paused ? 'play' : 'pause', 'sm');
-      if (sess.paused) breathStop(); else if (sess.tool === 'breath') breathStart();
+      if (sess.paused) breathStop(); else breathStart();
     },
     sessionEnd: () => {
       if (SESSION_LEN - sess.left < 15) { closeSession(); return; }
       finishSession(false);
     },
     sessionWon: () => finishSession(false),
-    breathPattern: el => { state.breathPattern = el.dataset.v; save(false); renderBreath(); breathStart(); },
+    breathCycle: () => {
+      const k = Object.keys(BREATHS), next = k[(k.indexOf(state.breathPattern) + 1) % k.length], p = BREATHS[next];
+      state.breathPattern = next; save(); renderBreath(); if (!sess.paused) breathStart(); toast(p.t + ' — ' + p.d, 'wind');
+    },
     theme: el => { state.theme = el.dataset.v; save(false); applyTheme(); openSettings(); rerender(); },
     haptics: () => { state.haptics = !state.haptics; save(false); buzz(20); openSettings(); },
     share: shareCard,
