@@ -546,6 +546,16 @@
     .welcome-hero { text-align: center; padding-top: 18px; }
     .welcome-logo { width: 84px; height: 84px; margin: 0 auto 16px; border-radius: 28px; display: grid; place-items: center; background: var(--sage-soft); color: var(--sage-ink); }
     .feature { display: flex; gap: 12px; align-items: flex-start; text-align: right; }
+    .gate-steps { counter-reset: g; }
+    .gate-steps .feature { counter-increment: g; }
+    .gate-steps .ibox { position: relative; }
+    .gate-steps .ibox::after { content: counter(g, arabic-indic); position: absolute; top: -6px; left: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--sage); color: var(--on-accent); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+    #gate .onb-actions { position: static; }
+    #gate .welcome-hero { padding-top: 6px; }
+    @media (max-height: 700px) { #gate .welcome-logo { width: 72px; height: 72px; border-radius: 20px; margin-bottom: 10px; } #gate .h1 { font-size: 24px !important; } }
+    .input.gate-code[dir="ltr"] { text-align: center; letter-spacing: .08em; font-size: 20px; font-weight: 600; text-transform: uppercase; }
+    .gate-err { min-height: 22px; margin: -6px 0 0; color: var(--sand-ink, var(--sand)); text-align: center; }
+    .gate-alt { align-self: center; padding: 10px; }
 
     #toast {
       position: fixed; z-index: 95; bottom: calc(var(--safe-b) + 92px); left: 50%;
@@ -1152,6 +1162,14 @@
     </div>
   </section>
 
+  <!-- Activation: install guide and code, before anything else -->
+  <section id="gate" class="onb" hidden role="dialog" aria-modal="true" aria-label="تفعيل نَقَاء">
+    <div class="onb-inner">
+      <div class="onb-body" id="gate-body"></div>
+      <div class="onb-actions" id="gate-actions"></div>
+    </div>
+  </section>
+
   <!-- Bottom sheet -->
   <div id="sheet-layer" class="sheet-layer" hidden>
     <div class="sheet-backdrop" data-action="closeSheet"></div>
@@ -1172,6 +1190,9 @@
   const ICONS = __ICONS__;
   // daily voice messages found in media/audio at build time: { day: filename }
   const AUDIO = __AUDIO__;
+  // activation codes: base64 of 8-byte SHA-256 prefixes (scripts/codes.js); the codes themselves are not here
+  const KEYS = __KEYS__;
+  const REVOKED = __REVOKED__;
 
   /* =========================================================
      CONTENT
@@ -3676,6 +3697,9 @@
     onbNRT: () => { onb.draft.useNRT = !onb.draft.useNRT; buzz(); renderOnb(); },
     reminders: () => openReminders(),
     install: () => openInstall(),
+    gateSubmit: () => gateSubmit(),
+    gateSkip: () => { gate.skipInstall = true; renderGate(); },
+    gateCopy: () => gateCopy(),
     privacy: () => openPrivacy(),
     backupLater: () => { state.backupNudge = dateKey(); save(); RENDER.today(); },
     onbNow: () => { const n = new Date(); $('#o-start').value = `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}T${pad2(n.getHours())}:${pad2(n.getMinutes())}`; },
@@ -3719,8 +3743,98 @@
     };
     rd.readAsText(f);
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); missedDayCheck(); if (sess.timer && !sess.paused) sessionTick(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && started) { tick(); missedDayCheck(); if (sess.timer && !sess.paused) sessionTick(); } });
   if (window.matchMedia) matchMedia('(prefers-color-scheme: light)').addEventListener && matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (state.theme === 'auto') applyTheme(); });
+
+  /* =========================================================
+     ACTIVATION — one code per purchase, checked on the phone (no server)
+     ========================================================= */
+  const GATE_KEY = 'naqa_key';
+  // off on a local dev server (tests), unless ?gate=1
+  const gateOn = () => !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]gate=1\b/.test(location.search);
+  const UA = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  // TikTok, Instagram, Snapchat, Facebook and Android web views: nothing installs from inside them
+  const inAppBrowser = /musical_ly|Bytedance|TikTok|Instagram|Snapchat|FBAN|FBAV|Line\/|; wv\)/i.test(UA);
+  const gate = { mode: 'code', skipInstall: false };
+  function keyNorm(v) {
+    v = String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V');
+    return v.length === 14 && v.startsWith('NQ') ? v.slice(2) : v;
+  }
+  const keySet = b64 => { const raw = atob(b64), set = new Set(); for (let i = 0; i + 8 <= raw.length; i += 8) { let h = ''; for (let j = 0; j < 8; j++) h += raw.charCodeAt(i + j).toString(16).padStart(2, '0'); set.add(h); } return set; };
+  async function keyCheck(code) {
+    const body = keyNorm(code);
+    if (body.length !== 12) return 'short';
+    if (!(window.crypto && crypto.subtle)) return 'insecure';
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('naqa:' + body)));
+    const h = Array.from(d.slice(0, 8), x => x.toString(16).padStart(2, '0')).join('');
+    if (keySet(REVOKED).has(h)) return 'revoked';
+    return keySet(KEYS).has(h) ? 'ok' : 'bad';
+  }
+  async function gatePass() {
+    if (!gateOn()) return true;
+    let k = ''; try { k = localStorage.getItem(GATE_KEY) || ''; } catch (e) {}
+    try { return !!k && await keyCheck(k) === 'ok'; } catch (e) { return false; }
+  }
+  function gateMode() {
+    if (inAppBrowser) return 'inapp';
+    if (isIOS && !isStandalone() && !gate.skipInstall) return 'install';
+    return 'code';
+  }
+  function renderGate() {
+    const mode = gate.mode = gateMode(), url = location.origin + location.pathname;
+    const step = (i, t, sub) => `<div class="feature"><span class="ibox">${ic(i)}</span><div><div class="h3">${t}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div></div>`;
+    const hero = (i, t, p) => `<div class="welcome-hero"><div class="welcome-logo">${ic(i, 'xl')}</div><h1 class="h1" style="font-size:28px">${t}</h1><p class="body" style="max-width:330px;margin:8px auto 0">${p}</p></div>`;
+    let body, actions;
+    if (mode === 'inapp') {
+      body = hero('compass', 'افتح نَقَاء في المتصفح', 'أنت الحين داخل تطبيق ثاني، ومن هنا ما تقدر تضيف نَقَاء لشاشتك.') +
+        `<div class="card col gate-steps" style="gap:16px">
+          ${step('ellipsis', 'اضغط ⋯ أو زر المشاركة فوق')}
+          ${step('external-link', isIOS ? 'اختر «فتح في سفاري»' : 'اختر «فتح في المتصفح»', 'إذا ما لقيتها، انسخ الرابط تحت والصقه في ' + (isIOS ? 'سفاري.' : 'كروم.'))}
+        </div>
+        <input class="input" dir="ltr" readonly value="${esc(url)}" aria-label="رابط نَقَاء" style="text-align:center;font-size:15px" />`;
+      actions = `<button class="btn primary block" data-action="gateCopy">${ic('copy', 'sm')} انسخ الرابط</button>`;
+    } else if (mode === 'install') {
+      body = hero('smartphone', 'أضف نَقَاء لشاشتك الرئيسية', 'يصير مثل أي تطبيق: يفتح بلمسة، وبياناتك تبقى محفوظة.') +
+        `<div class="card col gate-steps" style="gap:16px">
+          ${step('share', 'اضغط زر المشاركة', 'تحت في سفاري، أو فوق في كروم.')}
+          ${step('square-plus', 'اختر «إضافة إلى الشاشة الرئيسية»', 'إذا ما شفتها، انزل في القائمة شوي.')}
+          ${step('key-round', 'افتح نَقَاء من شاشتك وحط رمزك هناك')}
+        </div>
+        <p class="xs muted" style="margin:0;line-height:1.8;text-align:center">${ic('info', 'xs')} في الآيفون، نَقَاء اللي على شاشتك منفصل عن سفاري، عشان كذا حط الرمز بعد ما تضيفه.</p>`;
+      actions = `<button class="btn ghost block" data-action="gateSkip">أكمل في المتصفح</button>`;
+    } else {
+      body = hero('key-round', 'فعّل نَقَاء', 'حط رمز التفعيل اللي وصلك بعد الشراء. تحطه مرة وحدة بس.') +
+        `<div class="field"><label for="gate-code">رمز التفعيل</label>
+          <input class="input gate-code" id="gate-code" dir="ltr" maxlength="24" placeholder="NQ-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" /></div>
+        <p class="small gate-err" id="gate-err" role="alert"></p>
+        <p class="xs muted" style="margin:0;line-height:1.8;text-align:center">${ic('mail', 'xs')} تلقى الرمز في رسالة طلبك من المتجر.</p>`;
+      actions = `<button class="btn primary block" data-action="gateSubmit">فعّل</button>`;
+    }
+    $('#gate-body').innerHTML = body; $('#gate-actions').innerHTML = actions;
+    const inp = $('#gate-code'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); gateSubmit(); } });
+  }
+  function showGate() { $('#gate').hidden = false; document.body.style.overflow = 'hidden'; renderGate(); }
+  async function gateSubmit() {
+    const inp = $('#gate-code'), err = $('#gate-err'), btn = $('#gate-actions .btn'); if (!inp) return;
+    btn.disabled = true;
+    let r; try { r = await keyCheck(inp.value); } catch (e) { r = 'insecure'; }
+    btn.disabled = false;
+    if (r !== 'ok') {
+      err.textContent = { short: 'الرمز ناقص — ١٢ حرف ورقم بعد NQ.', bad: 'هذا الرمز ما ضبط. تأكد إنك نسخته كامل.', revoked: 'هذا الرمز موقوف.', insecure: 'افتح نَقَاء من رابطه الرسمي.' }[r];
+      inp.focus(); buzz([30, 40, 30]); return;
+    }
+    try { localStorage.setItem(GATE_KEY, keyNorm(inp.value)); } catch (e) {}
+    $('#gate').hidden = true; document.body.style.overflow = '';
+    startApp(); toast('تفعّل نَقَاء — أهلاً فيك', 'check');
+  }
+  function gateCopy() {
+    const url = location.origin + location.pathname, done = () => toast('نسخت الرابط — الصقه في المتصفح', 'copy');
+    const fallback = () => { const i = $('#gate-body input[readonly]'); if (i) { i.select(); try { document.execCommand('copy'); done(); } catch (e) {} } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback); else fallback();
+  }
 
   /* =========================================================
      BOOT
@@ -3729,9 +3843,14 @@
   applyTheme();
   initSheetDrag();
   setTimeout(() => { const l = $('#launch'); if (l) { l.classList.add('out'); setTimeout(() => l.remove(), 450); } }, 500);
-  go('today', { keepScroll: true });
-  if (!state.onboarded) openOnb('welcome'); else setTimeout(missedDayCheck, 900);
-  setInterval(tick, 1000);
+  let started = false;
+  function startApp() {
+    if (started) return; started = true;
+    go('today', { keepScroll: true });
+    if (!state.onboarded) openOnb('welcome'); else setTimeout(missedDayCheck, 900);
+    setInterval(tick, 1000);
+  }
+  gatePass().then(ok => ok ? startApp() : showGate());
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }

@@ -1,2 +1,7 @@
 node_modules/
 tests/output/
+
+# activation codes are secret: never commit them (only keys/*.txt hashes)
+*codes*.csv
+*codes*.txt
+!scripts/codes.js
