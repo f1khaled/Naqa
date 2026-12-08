@@ -1046,6 +1046,44 @@
     .ss-tools { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
     .ss-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 16px; border-radius: 99px; background: rgba(255, 255, 255, .1); color: #fff; font-size: 14px; font-weight: 600; }
     .ss-link:active { transform: scale(.97); }
+    /* =========================================================
+       SESSION v14 — a breathing flower, a quiet ring, one calm button
+       ========================================================= */
+    .session { background: radial-gradient(120% 70% at 50% 42%, #0A2E29 0%, #051A17 52%, #020A09 100%); }
+    .session-inner { gap: 10px; }
+    .ss-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .08); }
+    .ss-icon:active { transform: scale(.94); }
+    .ss-timer { font-size: 17px; font-weight: 600; letter-spacing: .5px; text-align: center; color: rgba(234, 247, 244, .72); line-height: 1.2; }
+    .ss-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 0; }
+    .ss-stage { --k: 1; --dur: .6s; position: relative; width: min(300px, 76vw, 44vh); aspect-ratio: 1; }
+    .ss-glow { position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(circle, rgba(48, 213, 181, .30) 0%, rgba(48, 213, 181, .08) 45%, transparent 68%);
+      transform: scale(calc(.6 + var(--k) * .4)); transition: transform var(--dur) ease-in-out; }
+    .ss-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+    .ss-ring circle { fill: none; stroke-width: 2.5; }
+    .ss-ring .trk { stroke: rgba(255, 255, 255, .07); }
+    .ss-ring .prg { stroke: #8CF0D9; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .3s linear; }
+    .flower { position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(calc((var(--k) - 1) * 50deg)); transition: transform var(--dur) ease-in-out; }
+    .petal { position: absolute; width: 38%; aspect-ratio: 1; border-radius: 50%; mix-blend-mode: screen;
+      background: radial-gradient(circle at 50% 40%, rgba(160, 250, 228, .55), rgba(48, 213, 181, .26) 72%);
+      transform: rotate(var(--a)) translateY(calc((var(--k) - .8) * -100%)) scale(calc(.55 + var(--k) * .35)); transition: transform var(--dur) ease-in-out; }
+    .petal:nth-child(even) { background: radial-gradient(circle at 50% 40%, rgba(130, 225, 245, .5), rgba(40, 150, 190, .24) 72%); }
+    .ss-cue { text-align: center; margin-top: 14px; min-height: 62px; }
+    .ss-word { font-size: 30px; font-weight: 700; color: #fff; line-height: 1.25; }
+    .ss-count { font-size: 15px; font-weight: 600; color: rgba(234, 247, 244, .55); margin-top: 2px; }
+    .ss-phase { margin: 6px 0 0; font-size: 14px; font-weight: 500; text-align: center; color: rgba(234, 247, 244, .66); }
+    .session .ss-link { background: rgba(255, 255, 255, .07); color: rgba(255, 255, 255, .88); }
+    .ss-done { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; border-radius: 16px; background: #8CF0D9; color: #03241F; font-size: 17px; font-weight: 700; }
+    .ss-done:active { transform: scale(.98); }
+    .session .ss-tools { flex-wrap: nowrap; gap: 8px; }
+    .session .ss-link { white-space: nowrap; padding: 8px 14px; }
+    @media (max-width: 360px) { .session .ss-link { font-size: 13px; padding: 8px 11px; } }
+    @media (max-height: 700px) {
+      .ss-stage { width: min(300px, 76vw, 38vh); }
+      .ss-cue { margin-top: 8px; min-height: 54px; }
+      .ss-word { font-size: 26px; }
+      .ss-phase { margin-top: 2px; font-size: 13px; }
+      .session-inner { padding-bottom: calc(var(--safe-b) + 16px); }
+    }
   </style>
 </head>
 <body>
@@ -1071,19 +1109,24 @@
   <section id="session" class="session" hidden role="dialog" aria-modal="true" aria-label="جلسة ٣ دقائق">
     <div class="session-inner">
       <div class="ss-top">
-        <button class="icon-btn" data-action="sessionEnd" aria-label="إنهاء الجلسة"><i data-i="x" class="sm"></i></button>
-        <div class="center"><div id="ss-timer" class="ss-timer num">٣:٠٠</div><div id="ss-phase" class="ss-phase">الرغبة تزيد — تنفّس معها ولا تقاومها</div></div>
-        <button class="icon-btn" data-action="sessionPause" id="ss-pause" aria-label="إيقاف مؤقت"><i data-i="pause" class="sm"></i></button>
+        <button class="ss-icon" data-action="sessionEnd" aria-label="إنهاء الجلسة"><i data-i="x" class="sm"></i></button>
+        <div id="ss-timer" class="ss-timer num" aria-label="الوقت المتبقي">٣:٠٠</div>
+        <button class="ss-icon" data-action="sessionPause" id="ss-pause" aria-label="إيقاف مؤقت"><i data-i="pause" class="sm"></i></button>
       </div>
-      <svg id="ss-wave" class="wave-svg" viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="ss-center">
-        <div class="breath-stage"><div class="breath-ring"></div><div class="breath-orb" id="br-orb"><span class="ph" id="br-ph">استعد</span><span class="sec num" id="br-sec"></span></div></div>
+        <div class="ss-stage" id="br-orb">
+          <div class="ss-glow"></div>
+          <svg class="ss-ring" viewBox="0 0 300 300" aria-hidden="true"><circle class="trk" cx="150" cy="150" r="146"/><circle class="prg" id="ss-prog" cx="150" cy="150" r="146" pathLength="1"/></svg>
+          <div class="flower" aria-hidden="true"><i class="petal" style="--a:0deg"></i><i class="petal" style="--a:60deg"></i><i class="petal" style="--a:120deg"></i><i class="petal" style="--a:180deg"></i><i class="petal" style="--a:240deg"></i><i class="petal" style="--a:300deg"></i></div>
+        </div>
+        <div class="ss-cue" aria-live="polite"><div id="br-ph" class="ss-word">استعد</div><div id="br-sec" class="ss-count num"></div></div>
+        <p id="ss-phase" class="ss-phase">الرغبة تزيد — تنفّس معها ولا تقاومها</p>
       </div>
       <div class="ss-tools">
         <button class="ss-link" data-action="breathCycle" id="ss-pattern"></button>
         <button class="ss-link" data-action="sessionRemind"><i data-i="heart" class="xs"></i>ذكّرني ليش بدأت</button>
       </div>
-      <button class="btn grad block" data-action="sessionWon"><i data-i="shield-check" class="sm"></i>عدّيت الرغبة</button>
+      <button class="ss-done" data-action="sessionWon"><i data-i="shield-check" class="sm"></i>عدّيت الرغبة</button>
     </div>
   </section>
 
@@ -3078,12 +3121,11 @@
      ========================================================= */
   const SESSION_LEN = 180;
   const sess = { end: 0, left: SESSION_LEN, paused: false, timer: null };
-  const waveF = t => (t / 50) * Math.exp(1 - t / 50); // peaks at 50s
   function sessionStart() {
     sess.left = SESSION_LEN; sess.paused = false; sess.end = Date.now() + SESSION_LEN * 1000;
     $('#session').hidden = false; document.body.style.overflow = 'hidden';
     renderBreath(); breathStart();
-    drawWave(0);
+    drawProgress(0);
     clearInterval(sess.timer); sess.timer = setInterval(sessionTick, 250);
     sessionTick(); buzz(20);
   }
@@ -3092,26 +3134,11 @@
     const s = Math.ceil(sess.left);
     $('#ss-timer').textContent = ar(Math.floor(s / 60) + ':' + pad2(s % 60));
     const t = SESSION_LEN - sess.left;
-    drawWave(t);
+    drawProgress(t);
     $('#ss-phase').textContent = t < 35 ? 'الرغبة تزيد — تنفّس معها ولا تقاومها' : t < 70 ? 'أنت في القمّة — أكثر من كذا ما بتزيد' : sess.left > 0 ? 'الرغبة تخف — كمّل' : 'عدّيتها.';
     if (sess.left <= 0) { clearInterval(sess.timer); sess.timer = null; finishSession(true); }
   }
-  function drawWave(t) {
-    const W = 320, H = 64, pad = 8;
-    const x = s => W - pad - (s / SESSION_LEN) * (W - pad * 2);
-    const y = v => H - 8 - v * (H - 20);
-    let d = '';
-    for (let s = 0; s <= SESSION_LEN; s += 3) d += (s ? 'L' : 'M') + x(s).toFixed(1) + ',' + y(waveF(s)).toFixed(1);
-    let dp = '';
-    for (let s = 0; s <= t; s += 2) dp += (s ? 'L' : 'M') + x(s).toFixed(1) + ',' + y(waveF(s)).toFixed(1);
-    const cx = x(t), cy = y(waveF(t));
-    $('#ss-wave').innerHTML = `
-      <path d="${d} L${x(SESSION_LEN)},${H - 8} L${x(0)},${H - 8} Z" fill="var(--sage-soft)"/>
-      <path d="${d}" fill="none" stroke="var(--line-2)" stroke-width="2" stroke-dasharray="3 5"/>
-      ${dp ? `<path d="${dp}" fill="none" stroke="var(--sage)" stroke-width="2.5" stroke-linecap="round"/>` : ''}
-      <line x1="${x(50)}" x2="${x(50)}" y1="${y(1) - 4}" y2="${H - 8}" stroke="var(--sand)" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>
-      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="var(--sand)" stroke="var(--surface)" stroke-width="2"/>`;
-  }
+  function drawProgress(t) { const c = $('#ss-prog'); if (c) c.style.strokeDashoffset = (1 - clamp(t / SESSION_LEN, 0, 1)).toFixed(4); }
   function finishSession(auto) {
     breathStop();
     clearInterval(sess.timer); sess.timer = null;
@@ -3150,8 +3177,8 @@
       const [label, secs, scale] = p.ph[br.phase];
       const orb = $('#br-orb'); if (!orb) return;
       if (br.sec === 0) {
-        orb.style.transitionDuration = secs + 's';
-        orb.style.transform = `scale(${scale})`;
+        orb.style.setProperty('--dur', secs + 's');
+        orb.style.setProperty('--k', scale);
         $('#br-ph').textContent = label;
         buzz(label.startsWith('احبس') ? 8 : 18);
       }
@@ -3164,7 +3191,7 @@
     };
     step(); br.timer = setInterval(step, 1000);
   }
-  function breathStop() { clearInterval(br.timer); br.timer = null; const o = $('#br-orb'); if (o) { o.style.transitionDuration = '.6s'; o.style.transform = 'scale(1)'; } }
+  function breathStop() { clearInterval(br.timer); br.timer = null; const o = $('#br-orb'); if (o) { o.style.setProperty('--dur', '.6s'); o.style.setProperty('--k', 1); } }
 
   /* =========================================================
      ONBOARDING
