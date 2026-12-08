@@ -125,7 +125,7 @@ npm test             # regression.js ثم audio.js ثم click-all.js
 ## قبل أي دفع
 
 1. عدّل `src/index.template.html`، ثم `npm run build`.
-2. شغّل `npm run serve` و`npm test`: يجب أن تمر الفحوص الـ٢٩ وأن يطبع `click-all` العبارة `NO ERRORS`.
+2. شغّل `npm run serve` و`npm test`: يجب أن تمر الفحوص الـ٢٩ وفحوص الصوت العشرة، وأن يطبع `click-all` العبارة `NO ERRORS`.
 3. ارفع `CACHE` في `sw.js` إذا تغيّر `index.html`.
 4. أضف قسماً في `README.md`.
 5. ادفع إلى `claude/wizardly-newton-xt5ezd`، ثم تحقّق من نجاح تشغيل «Deploy to GitHub Pages» في Actions.
