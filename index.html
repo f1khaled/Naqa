@@ -1533,12 +1533,16 @@
     save();
   }
   const seenIn = (t0, t1) => Object.values(state.seen).some(r => r[0] < t1 && r[1] >= t0);
+  function overOn(d, m) { // used (cold) or went over the allowance (gradual) during plan day d
+    const t0 = m.st + (d - 1) * 864e5, t1 = t0 + 864e5, lg = state.dayLog[planDayKey(d, m)];
+    let used = lg && lg.used != null ? Number(lg.used) || 0 : 0;
+    if (m.gradual) used = Math.max(used, Number(state.taperDailyLogs[planDayKey(d, m)]) || 0);
+    else used = Math.max(used, state.slips.filter(s => s.ts >= t0 && s.ts < t1).reduce((a, s) => a + (Number(s.pouches) || 0), 0));
+    return used > dayLimit(d, m);
+  }
   function dayStatus(d, m) {
     const t0 = m.st + (d - 1) * 864e5, t1 = t0 + 864e5, k = planDayKey(d, m), lg = state.dayLog[k];
-    let used = lg && lg.used != null ? Number(lg.used) || 0 : 0;
-    if (m.gradual) used = Math.max(used, Number(state.taperDailyLogs[k]) || 0);
-    else used = Math.max(used, state.slips.filter(s => s.ts >= t0 && s.ts < t1).reduce((a, s) => a + (Number(s.pouches) || 0), 0));
-    if (used > dayLimit(d, m)) return 'slip';
+    if (overOn(d, m)) return 'slip';
     const known = lg || state.checkins[k] || (m.gradual && state.taperDailyLogs[k] != null) || t1 <= (state.trustBefore || 0) || seenIn(t0, t1);
     return known ? 'done' : 'unknown';
   }
@@ -1553,6 +1557,13 @@
     for (let d = 1; d <= passedDays(m); d++) if (dayStatus(d, m) === 'done') n++;
     return n;
   }
+  // the hero number: confirmed clean days in the plan + every day after 30 without a recorded slip
+  function cleanCount(m) {
+    let n = cleanDays(m);
+    if (m.free) for (let d = 31; d <= Math.floor(m.pd); d++) if (!overOn(d, m)) n++;
+    return n;
+  }
+  const cleanUnit = n => n <= 2 ? 'يوم نظيف' : (n % 100 >= 3 && n % 100 <= 10) ? 'أيام نظيفة' : 'يوماً نظيفاً';
 
   /* Coming back after a gap: one quick sheet about the days we don't know (last 7 at most) */
   function missedDayCheck() {
@@ -2208,7 +2219,14 @@
     }
     const noun = state.useNRT ? 'أظرف' : 'نيكوتين';
     const hrs = m.gradual ? (m.free ? m.cleanH : m.H) : m.H;
-    const lbl = m.gradual && !m.free ? 'في خطة التدرّج من' : 'بدون ' + noun + ' من';
+    let lbl = m.gradual && !m.free ? 'في خطة التدرّج من' : 'بدون ' + noun + ' من';
+    if (!m.gradual) {
+      const full = Math.floor(m.pd), n = cleanCount(m);
+      if (n < full || overOn(full + 1, m)) {
+        if (n > 0) return { lbl: 'عدّيت', big: nf(n), unit: cleanUnit(n) };
+        lbl = 'من يوم إقلاعك';
+      }
+    }
     if (hrs < 1) return { lbl, big: nf(Math.max(1, Math.floor(hrs * 60))), unit: 'دقيقة' };
     if (hrs < 72) return { lbl, big: nf(Math.floor(hrs)), unit: hourUnit(Math.floor(hrs)) };
     const dd = Math.floor(hrs / 24);
@@ -2246,7 +2264,7 @@
           <span class="sky-top"><span class="sky-lbl" data-live="lbl">${cp.lbl}</span><span class="sky-num num" data-live="big">${cp.big}</span><span class="sky-unit" data-live="unit">${cp.unit}</span></span>
           <span class="scene-help">${ic('info', 'xs')}</span></button>
         <div class="hero-body">
-          ${m.prep ? `<p class="small ink2" style="margin:0">${ic('calendar', 'xs')} ${fmtDate(m.st, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</p>` : `<div class="row between xs muted"><span>${ar(Math.min(30, Math.floor(m.pd)))} من ٣٠ يوماً</span><span data-live="next">${ns ? esc(ns.t) + ' بعد ' + fmtDur(ns.h - m.H) : ''}</span></div>
+          ${m.prep ? `<p class="small ink2" style="margin:0">${ic('calendar', 'xs')} ${fmtDate(m.st, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</p>` : `<div class="row between xs muted"><span>${m.free ? 'خلّصت الـ٣٠ يوماً' : 'اليوم ' + ar(m.day) + ' من ٣٠'}</span><span data-live="next">${ns ? esc(ns.t) + ' بعد ' + fmtDur(ns.h - m.H) : ''}</span></div>
           <div class="bar thin" style="margin-top:8px"><i data-live="prog" style="width:${Math.max(2, clamp(m.pd / 30 * 100, 0, 100))}%"></i></div>`}
           <p class="small ink2" style="margin:12px 0 0">${ic('sprout', 'xs sage')} ${sceneCaption(m)}</p>
           ${!state.legendSeen && (m.prep || m.pd < 2) ? `<div class="callout sage small" style="margin-top:10px;line-height:1.8">

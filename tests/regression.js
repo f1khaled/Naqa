@@ -89,6 +89,8 @@ const fs = require('fs');
   await tab('today'); await shot('06-today'); await shot('06-today-full', true);
   const cap = await p.textContent('#view-today .hero-body p.small'), leavesTxt = await p.evaluate(n => leavesW(n), honestB.clean);
   ok('caption counts confirmed days', cap.includes(leavesTxt), cap);
+  const heroTxt = await p.evaluate(() => { const c = counterParts(metrics()); return c.lbl + ' ' + c.big + ' ' + c.unit; });
+  ok('a slip costs that day only, no reset', heroTxt.startsWith('عدّيت') && heroTxt.includes(await p.evaluate(n => nf(n), honestB.clean)), heroTxt);
   await p.click('#rest-tasks summary'); await shot('07-rest-open', true);
   await p.click('#view-today [data-action="settings"]'); await shot('08-settings', true);
   await p.click('#sheet-body [data-action="reminders"]'); await shot('09-reminders');
