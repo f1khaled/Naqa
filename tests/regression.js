@@ -117,6 +117,10 @@ const fs = require('fs');
   ok('session fits one screen', fit);
   const tm = await p.textContent('#ss-timer');
   ok('timer has no leading zero', /^[٠-٩]:[٠-٩]{2}$/.test(tm) && !tm.startsWith('٠'), tm);
+  // the first inhale must grow gradually, not snap to full size
+  const discK = () => p.evaluate(() => document.querySelector('.ss-disc').getBoundingClientRect().width / document.querySelector('.ss-guide').getBoundingClientRect().width);
+  const k0 = await discK(); await p.waitForTimeout(2000); const k1 = await discK();
+  ok('first inhale grows smoothly', k0 < .65 && k1 > k0 + .05 && k1 < .97, k0.toFixed(2) + ' -> ' + k1.toFixed(2));
   await p.click('[data-action="sessionRemind"]'); await p.waitForTimeout(2200);
   ok('reminder opens over breathing', await p.isVisible('#sheet-body') && await p.evaluate(() => !!br.timer));
   await p.evaluate(() => { closeSheet(); closeSession(); }); await p.waitForTimeout(400);

@@ -1047,43 +1047,37 @@
     .ss-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 16px; border-radius: 99px; background: rgba(255, 255, 255, .1); color: #fff; font-size: 14px; font-weight: 600; }
     .ss-link:active { transform: scale(.97); }
     /* =========================================================
-       SESSION v14 — a breathing flower, a quiet ring, one calm button
+       SESSION v15 — one disc, one guide, one ring. Everything centred.
        ========================================================= */
-    .session { background: radial-gradient(120% 70% at 50% 42%, #0A2E29 0%, #051A17 52%, #020A09 100%); }
-    .session-inner { gap: 10px; }
+    .session { background: #04100E; background-image: radial-gradient(110% 60% at 50% 45%, #0B2B26 0%, #04100E 70%); animation: ssIn .3s ease-out both; }
+    @keyframes ssIn { from { opacity: 0; } }
+    .session-inner { gap: 0; padding: calc(var(--safe-t) + 12px) 20px calc(var(--safe-b) + 20px); }
+    .ss-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
     .ss-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .08); }
     .ss-icon:active { transform: scale(.94); }
-    .ss-timer { font-size: 17px; font-weight: 600; letter-spacing: .5px; text-align: center; color: rgba(234, 247, 244, .72); line-height: 1.2; }
-    .ss-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 0; }
-    .ss-stage { --k: 1; --dur: .6s; position: relative; width: min(300px, 76vw, 44vh); aspect-ratio: 1; }
-    .ss-glow { position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(circle, rgba(48, 213, 181, .30) 0%, rgba(48, 213, 181, .08) 45%, transparent 68%);
-      transform: scale(calc(.6 + var(--k) * .4)); transition: transform var(--dur) ease-in-out; }
-    .ss-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-    .ss-ring circle { fill: none; stroke-width: 2.5; }
-    .ss-ring .trk { stroke: rgba(255, 255, 255, .07); }
+    .ss-timer { justify-self: center; direction: ltr; font-size: 17px; font-weight: 600; letter-spacing: .5px; color: rgba(234, 247, 244, .75); padding: 6px 14px; border-radius: 99px; background: rgba(255, 255, 255, .06); transition: opacity .3s; }
+    .session.paused .ss-timer { opacity: .45; }
+    .ss-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; min-height: 0; padding: 12px 0; }
+    .ss-stage { --s: .6; --dur: .6s; position: relative; flex-shrink: 0; width: min(300px, 80vw, 42vh); aspect-ratio: 1; display: grid; place-items: center; }
+    .ss-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ss-ring circle { fill: none; stroke-width: 3; }
+    .ss-ring .trk { stroke: rgba(255, 255, 255, .08); }
     .ss-ring .prg { stroke: #8CF0D9; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .3s linear; }
-    .flower { position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(calc((var(--k) - 1) * 50deg)); transition: transform var(--dur) ease-in-out; }
-    .petal { position: absolute; width: 38%; aspect-ratio: 1; border-radius: 50%; mix-blend-mode: screen;
-      background: radial-gradient(circle at 50% 40%, rgba(160, 250, 228, .55), rgba(48, 213, 181, .26) 72%);
-      transform: rotate(var(--a)) translateY(calc((var(--k) - .8) * -100%)) scale(calc(.55 + var(--k) * .35)); transition: transform var(--dur) ease-in-out; }
-    .petal:nth-child(even) { background: radial-gradient(circle at 50% 40%, rgba(130, 225, 245, .5), rgba(40, 150, 190, .24) 72%); }
-    .ss-cue { text-align: center; margin-top: 14px; min-height: 62px; }
-    .ss-word { font-size: 30px; font-weight: 700; color: #fff; line-height: 1.25; }
-    .ss-count { font-size: 15px; font-weight: 600; color: rgba(234, 247, 244, .55); margin-top: 2px; }
-    .ss-phase { margin: 6px 0 0; font-size: 14px; font-weight: 500; text-align: center; color: rgba(234, 247, 244, .66); }
-    .session .ss-link { background: rgba(255, 255, 255, .07); color: rgba(255, 255, 255, .88); }
+    .ss-guide { position: absolute; width: 82%; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid rgba(140, 240, 217, .16); }
+    .ss-disc { position: absolute; width: 82%; aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle at 50% 32%, #B4F7E6 0%, #6FE3C9 45%, #2FB89C 100%);
+      box-shadow: 0 0 60px -6px rgba(80, 230, 195, .45), inset 0 -10px 30px rgba(0, 60, 50, .25);
+      transform: scale(var(--s)); transition: transform var(--dur) cubic-bezier(.45, 0, .55, 1); will-change: transform; }
+    .ss-cue { position: relative; text-align: center; color: #03241F; pointer-events: none; }
+    .ss-word { font-size: 26px; font-weight: 800; line-height: 1.2; }
+    .ss-count { font-size: 18px; font-weight: 700; opacity: .6; min-height: 22px; }
+    .ss-phase { margin: 0; min-height: 44px; max-width: 300px; font-size: 15px; font-weight: 500; line-height: 1.5; text-align: center; color: rgba(234, 247, 244, .72); }
+    .ss-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .session .ss-link { justify-content: center; white-space: nowrap; min-height: 46px; padding: 8px 10px; border-radius: 14px; background: rgba(255, 255, 255, .07); color: rgba(255, 255, 255, .9); font-size: 14px; }
     .ss-done { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; border-radius: 16px; background: #8CF0D9; color: #03241F; font-size: 17px; font-weight: 700; }
     .ss-done:active { transform: scale(.98); }
-    .session .ss-tools { flex-wrap: nowrap; gap: 8px; }
-    .session .ss-link { white-space: nowrap; padding: 8px 14px; }
-    @media (max-width: 360px) { .session .ss-link { font-size: 13px; padding: 8px 11px; } }
-    @media (max-height: 700px) {
-      .ss-stage { width: min(300px, 76vw, 38vh); }
-      .ss-cue { margin-top: 8px; min-height: 54px; }
-      .ss-word { font-size: 26px; }
-      .ss-phase { margin-top: 2px; font-size: 13px; }
-      .session-inner { padding-bottom: calc(var(--safe-b) + 16px); }
-    }
+    @media (max-width: 350px) { .session .ss-link { font-size: 13px; } }
+    @media (max-height: 640px) { .ss-center { gap: 14px; } .ss-stage { width: min(300px, 80vw, 38vh); } .ss-word { font-size: 22px; } .ss-phase { font-size: 14px; } }
   </style>
 </head>
 <body>
@@ -1115,11 +1109,11 @@
       </div>
       <div class="ss-center">
         <div class="ss-stage" id="br-orb">
-          <div class="ss-glow"></div>
-          <svg class="ss-ring" viewBox="0 0 300 300" aria-hidden="true"><circle class="trk" cx="150" cy="150" r="146"/><circle class="prg" id="ss-prog" cx="150" cy="150" r="146" pathLength="1"/></svg>
-          <div class="flower" aria-hidden="true"><i class="petal" style="--a:0deg"></i><i class="petal" style="--a:60deg"></i><i class="petal" style="--a:120deg"></i><i class="petal" style="--a:180deg"></i><i class="petal" style="--a:240deg"></i><i class="petal" style="--a:300deg"></i></div>
+          <svg class="ss-ring" viewBox="0 0 300 300" aria-hidden="true"><circle class="trk" cx="150" cy="150" r="147"/><circle class="prg" id="ss-prog" cx="150" cy="150" r="147" pathLength="1"/></svg>
+          <div class="ss-guide" aria-hidden="true"></div>
+          <div class="ss-disc" aria-hidden="true"></div>
+          <div class="ss-cue" aria-live="polite"><div id="br-ph" class="ss-word">استعد</div><div id="br-sec" class="ss-count num"></div></div>
         </div>
-        <div class="ss-cue" aria-live="polite"><div id="br-ph" class="ss-word">استعد</div><div id="br-sec" class="ss-count num"></div></div>
         <p id="ss-phase" class="ss-phase">الرغبة تزيد — تنفّس معها ولا تقاومها</p>
       </div>
       <div class="ss-tools">
@@ -1733,9 +1727,9 @@
   }
 
   const BREATHS = {
-    '478': { t: '٤-٧-٨', d: 'شهيق ٤، احبس ٧، زفير ٨', ph: [['شهيق', 4, 1.32], ['احبس', 7, 1.32], ['زفير', 8, .86]] },
-    box: { t: 'الصندوق', d: 'شهيق ٤، احبس ٤، زفير ٤، احبس ٤', ph: [['شهيق', 4, 1.32], ['احبس', 4, 1.32], ['زفير', 4, .86], ['احبس', 4, .86]] },
-    sigh: { t: 'التنهيدة', d: 'شهيقين ورا بعض، وزفير طويل', ph: [['شهيق', 2, 1.2], ['شهيق أعمق', 1, 1.36], ['زفير طويل', 6, .86]] }
+    '478': { t: '٤-٧-٨', d: 'شهيق ٤، احبس ٧، زفير ٨', ph: [['شهيق', 4, 1], ['احبس', 7, 1], ['زفير', 8, .6]] },
+    box: { t: 'الصندوق', d: 'شهيق ٤، احبس ٤، زفير ٤، احبس ٤', ph: [['شهيق', 4, 1], ['احبس', 4, 1], ['زفير', 4, .6], ['احبس', 4, .6]] },
+    sigh: { t: 'التنهيدة', d: 'شهيقين ورا بعض، وزفير طويل', ph: [['شهيق', 2, .88], ['شهيق أعمق', 1, 1], ['زفير طويل', 6, .6]] }
   };
 
   /* =========================================================
@@ -3123,7 +3117,8 @@
   const sess = { end: 0, left: SESSION_LEN, paused: false, timer: null };
   function sessionStart() {
     sess.left = SESSION_LEN; sess.paused = false; sess.end = Date.now() + SESSION_LEN * 1000;
-    $('#session').hidden = false; document.body.style.overflow = 'hidden';
+    const se = $('#session'); se.classList.remove('paused'); $('#ss-pause').innerHTML = ic('pause', 'sm');
+    breathStop(); se.hidden = false; document.body.style.overflow = 'hidden';
     renderBreath(); breathStart();
     drawProgress(0);
     clearInterval(sess.timer); sess.timer = setInterval(sessionTick, 250);
@@ -3163,35 +3158,40 @@
   }
 
   /* Breathing */
-  const br = { timer: null, phase: 0, sec: 0, cycles: 0 };
+  const br = { timer: null, cycles: 0 };
   function renderBreath() {
     const p = BREATHS[state.breathPattern] || BREATHS['478'], b = $('#ss-pattern');
     if (b) { b.innerHTML = `${ic('refresh-cw', 'xs')} تنفّس ${p.t}`; b.setAttribute('aria-label', 'طريقة التنفّس ' + p.t + ' — اضغط للتغيير'); }
-    $('#br-ph').textContent = 'استعد'; $('#br-sec').textContent = '';
+    $('#br-ph').textContent = sess.paused ? 'متوقف' : 'استعد'; $('#br-sec').textContent = '';
   }
   function breathStart() {
     breathStop();
     const p = BREATHS[state.breathPattern] || BREATHS['478'];
-    br.phase = 0; br.sec = 0;
+    // a 2-second "get ready" at rest, so the first inhale is a visible, smooth grow
+    const seq = [['استعد', 2, .6]].concat(p.ph);
+    let i = 0, sec = 0, first = true;
     const step = () => {
-      const [label, secs, scale] = p.ph[br.phase];
       const orb = $('#br-orb'); if (!orb) return;
-      if (br.sec === 0) {
+      const [label, secs, scale] = seq[i];
+      if (sec === 0) {
         orb.style.setProperty('--dur', secs + 's');
-        orb.style.setProperty('--k', scale);
+        orb.style.setProperty('--s', scale);
         $('#br-ph').textContent = label;
-        buzz(label.startsWith('احبس') ? 8 : 18);
+        if (label !== 'استعد') buzz(label.startsWith('احبس') ? 8 : 18);
       }
-      $('#br-sec').textContent = ar(secs - br.sec);
-      br.sec++;
-      if (br.sec >= secs) {
-        br.sec = 0; br.phase++;
-        if (br.phase >= p.ph.length) { br.phase = 0; br.cycles++; state.stats.breathCycles++; save(false); }
+      $('#br-sec').textContent = ar(secs - sec);
+      if (++sec >= secs) {
+        sec = 0; i++;
+        if (i >= seq.length) { i = 1; br.cycles++; state.stats.breathCycles++; save(false); }
       }
     };
     step(); br.timer = setInterval(step, 1000);
   }
-  function breathStop() { clearInterval(br.timer); br.timer = null; const o = $('#br-orb'); if (o) { o.style.setProperty('--dur', '.6s'); o.style.setProperty('--k', 1); } }
+  function breathStop(label) {
+    clearInterval(br.timer); br.timer = null;
+    const o = $('#br-orb'); if (o) { o.style.setProperty('--dur', '.8s'); o.style.setProperty('--s', .6); }
+    if (label != null && $('#br-ph')) { $('#br-ph').textContent = label; $('#br-sec').textContent = ''; }
+  }
 
   /* =========================================================
      ONBOARDING
@@ -3498,7 +3498,8 @@
       sess.paused = !sess.paused;
       if (!sess.paused) sess.end = Date.now() + sess.left * 1000;
       $('#ss-pause').innerHTML = ic(sess.paused ? 'play' : 'pause', 'sm');
-      if (sess.paused) breathStop(); else breathStart();
+      $('#session').classList.toggle('paused', sess.paused);
+      if (sess.paused) breathStop('متوقف'); else breathStart();
     },
     sessionEnd: () => {
       if (SESSION_LEN - sess.left < 15) { closeSession(); return; }
