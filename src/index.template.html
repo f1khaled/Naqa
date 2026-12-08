@@ -1014,6 +1014,15 @@
     .mregion.locked .h3 { color: var(--ink-2); }
     .mregion.guard.cur { box-shadow: 0 0 0 2px var(--sand); }
     .mr-lock { color: var(--ink-3); line-height: 0; }
+    .mnode.unknown { background: var(--bg); color: var(--sage-ink); border: 3px dashed var(--sage); box-shadow: none; font-size: 26px; }
+    .mnode.slip { background: color-mix(in srgb, var(--sand) 26%, var(--bg)); color: var(--sand-ink); box-shadow: 0 5px 0 color-mix(in srgb, var(--sand) 42%, var(--bg)); }
+    .mnode.unknown:active, .mnode.slip:active { box-shadow: none; }
+    .mlabel.unknown .ml-k { color: var(--sage-ink); }
+    .mlabel.slip .ml-k { color: var(--sand-ink); }
+    .rv-row { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: .5px solid var(--line); }
+    .rv-row:last-child { border-bottom: 0; }
+    .rv-count { gap: 10px; }
+    .rv-cta { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--sage-soft); color: var(--sage-ink); font-size: 14px; font-weight: 600; text-align: right; }
   </style>
 </head>
 <body>
@@ -1502,37 +1511,106 @@
           <button class="btn" data-action="alertAck">أكمّل مثل ما أنا</button>
         </div></section>`;
   }
-  /* Missed-day check: ask about yesterday once if it was never reviewed */
+  /* ---------- Honest days: a passed day counts only once we know how it went ----------
+     A plan day is the 24h from the quit moment; its calendar key is the date its middle falls on.
+     'done'    = confirmed clean (opened the app during it, answered, reviewed, or before the v5 upgrade)
+     'slip'    = used (cold) or went over the allowance (gradual) — the counter never resets
+     'unknown' = time passed but we don't know — no leaf until the user answers */
+  const planDayKey = (d, m) => dateKey(new Date(m.st + (d - .5) * 864e5));
+  function dayLimit(d, m) {
+    if (!m.gradual) return 0;
+    let a = allowance(d);
+    const h = state.taperHold;
+    if (h && m.st + (d - 1) * 864e5 < h.until) a = Math.max(a, h.level);
+    return a;
+  }
+  function markSeen() {
+    const k = dateKey(), now = Date.now(), r = state.seen[k];
+    if (r && now - r[1] < 15 * 6e4) return;
+    if (r) r[1] = now; else state.seen[k] = [now, now];
+    const keys = Object.keys(state.seen).sort();
+    keys.slice(0, Math.max(0, keys.length - 75)).forEach(x => delete state.seen[x]);
+    save();
+  }
+  const seenIn = (t0, t1) => Object.values(state.seen).some(r => r[0] < t1 && r[1] >= t0);
+  function dayStatus(d, m) {
+    const t0 = m.st + (d - 1) * 864e5, t1 = t0 + 864e5, k = planDayKey(d, m), lg = state.dayLog[k];
+    let used = lg && lg.used != null ? Number(lg.used) || 0 : 0;
+    if (m.gradual) used = Math.max(used, Number(state.taperDailyLogs[k]) || 0);
+    else used = Math.max(used, state.slips.filter(s => s.ts >= t0 && s.ts < t1).reduce((a, s) => a + (Number(s.pouches) || 0), 0));
+    if (used > dayLimit(d, m)) return 'slip';
+    const known = lg || state.checkins[k] || (m.gradual && state.taperDailyLogs[k] != null) || t1 <= (state.trustBefore || 0) || seenIn(t0, t1);
+    return known ? 'done' : 'unknown';
+  }
+  const passedDays = m => m.prep ? 0 : m.free ? 30 : m.day - 1;
+  function unknownDays(m) {
+    const out = [];
+    for (let d = 1; d <= passedDays(m); d++) if (dayStatus(d, m) === 'unknown') out.push(d);
+    return out;
+  }
+  function cleanDays(m) {
+    let n = 0;
+    for (let d = 1; d <= passedDays(m); d++) if (dayStatus(d, m) === 'done') n++;
+    return n;
+  }
+
+  /* Coming back after a gap: one quick sheet about the days we don't know (last 7 at most) */
   function missedDayCheck() {
     const m = metrics();
-    if (!state.onboarded || m.prep || m.free || !$('#sheet-layer').hidden || !$('#onb').hidden) return;
-    const [k0, k1] = dayKeysBack(2);
+    if (!state.onboarded || m.prep || (m.free && m.pd > 37) || !$('#sheet-layer').hidden || !$('#onb').hidden || !$('#session').hidden) return;
+    const k0 = dateKey();
     if (state.askedMissed === k0) return;
-    const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(20, 0, 0, 0);
-    if (y.getTime() < m.st) return;
-    if (state.checkins[k1] || state.dayLog[k1]) return;
-    if (m.logTaper && (Number(state.taperDailyLogs[k1]) || 0) > 0) { state.dayLog[k1] = { used: Number(state.taperDailyLogs[k1]) }; save(); return; }
-    state.askedMissed = k0; save(false);
-    let used = 0;
+    const days = unknownDays(m).slice(-7);
+    if (!days.length) return;
+    state.askedMissed = k0; save();
+    openDayReview(days);
+  }
+
+  function openDayReview(days) {
+    const m = metrics(), G = m.gradual;
+    const ans = {}; days.forEach(d => { ans[d] = 0; });
+    const one = days.length === 1, d0 = days[0];
+    const name = d => d === m.day - 1 && !m.free ? 'أمس' : 'اليوم ' + ar(d);
+    const title = one ? (d0 === m.day - 1 && !m.free ? 'سؤال سريع عن أمس' : 'كيف كان اليوم ' + ar(d0) + '؟') : 'غبت عنّا ' + daysW(days.length) + ' — كيف كانت؟';
+    const okT = G ? 'التزمت' : 'نظيف', badT = G ? 'زدت' : 'استخدمت';
+    const label = () => Object.values(ans).some(Boolean) ? 'احفظ' : one ? (G ? 'التزمت بحصتي' : 'كان نظيف') : (G ? 'التزمت فيها كلها' : 'كلها نظيفة');
+    const row = d => {
+      const lim = dayLimit(d, m), n = ans[d];
+      return `<div class="rv-row" data-d="${d}">
+        <div class="row">
+          <div class="grow"><div class="small bold">${name(d)}</div><div class="xs muted">${fmtDate(m.st + (d - .5) * 864e5, G ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' })}${G ? ' — حصتك ' + nf(lim) : ''}</div></div>
+          <div class="seg" style="width:150px"><button data-v="0" aria-pressed="${!n}">${okT}</button><button data-v="1" aria-pressed="${!!n}">${badT}</button></div>
+        </div>
+        ${n ? `<div class="row rv-count"><span class="xs ink2 grow">${G ? 'كم ظرف استخدمت كله؟' : 'كم ظرف تقريباً؟'}</span><button class="icon-btn sm" data-n="-1" aria-label="أقل">${ic('minus', 'xs')}</button><b class="h3 num" style="min-width:28px;text-align:center">${nf(n)}</b><button class="icon-btn sm" data-n="1" aria-label="أكثر">${ic('plus', 'xs')}</button></div>` : ''}
+      </div>`;
+    };
     openSheet(`
-      <div class="row"><span class="ibox">${ic('calendar')}</span><div class="grow"><h2 class="h2">سؤال سريع عن أمس</h2><p class="xs muted" style="margin:0">ما سجّلت مراجعة أمس — عادي</p></div></div>
-      <p class="body">أمس، استخدمت ظرف؟</p>
-      <div class="grid-2"><button class="btn soft" id="md-no">${ic('shield-check', 'sm')} لا، كان نظيف</button><button class="btn soft-sand" id="md-yes">نعم</button></div>
-      <div id="md-count" class="col" hidden>
-        <div class="row" style="justify-content:center;gap:18px"><button class="icon-btn" id="md-minus">${ic('minus', 'sm')}</button><span class="h1 num" id="md-n">١</span><button class="icon-btn" id="md-plus">${ic('plus', 'sm')}</button></div>
-        <p class="xs muted center" style="margin:0">عدّادك ما بيتصفّر. نسجّلها بصدق ونكمّل.</p>
-        <button class="btn sand block" id="md-save">احفظ وكمّل</button>
-      </div>`, body => {
-      const done = () => { closeSheet(); rerender(); };
-      $('#md-no', body).onclick = () => { state.dayLog[k1] = { used: 0 }; save(); toast('كفو! يوم نقي جديد', 'shield-check'); done(); };
-      $('#md-yes', body).onclick = () => { used = 1; $('#md-n', body).textContent = nf(used); $('#md-count', body).hidden = false; };
-      $('#md-minus', body).onclick = () => { used = Math.max(1, used - 1); $('#md-n', body).textContent = nf(used); };
-      $('#md-plus', body).onclick = () => { used = Math.min(60, used + 1); $('#md-n', body).textContent = nf(used); };
-      $('#md-save', body).onclick = () => {
-        state.dayLog[k1] = { used };
-        if (m.logTaper) state.taperDailyLogs[k1] = Math.max(Number(state.taperDailyLogs[k1]) || 0, used);
-        else state.slips.push({ ts: y.getTime(), lesson: '', pouches: used });
-        save(); toast('انسجّل — ونكمّل من اليوم', 'hand-heart'); done();
+      <div class="row"><span class="ibox">${ic('calendar-check')}</span><div class="grow"><h2 class="h2">${title}</h2><p class="xs muted" style="margin:0">عشان خريطتك وشجرتك تكون صادقة — عدّادك ما يتصفّر</p></div></div>
+      <div class="list rv-list" id="rv-list" style="box-shadow:none">${days.map(row).join('')}</div>
+      <button class="btn primary block" id="rv-save">${label()}</button>
+      <button class="btn ghost block sm" data-action="closeSheet">ما أتذكر — بعدين</button>`, body => {
+      const draw = () => { $('#rv-list', body).innerHTML = days.map(row).join(''); $('#rv-save', body).textContent = label(); };
+      $('#rv-list', body).addEventListener('click', e => {
+        const r = e.target.closest('.rv-row'); if (!r) return;
+        const d = +r.dataset.d, lim = dayLimit(d, m), v = e.target.closest('[data-v]'), st = e.target.closest('[data-n]');
+        if (v) ans[d] = v.dataset.v === '1' ? (ans[d] || (G ? lim + 1 : 1)) : 0;
+        else if (st) ans[d] = clamp(ans[d] + Number(st.dataset.n), G ? lim + 1 : 1, 99);
+        else return;
+        buzz(6); draw();
+      });
+      $('#rv-save', body).onclick = () => {
+        let clean = 0;
+        days.forEach(d => {
+          const k = planDayKey(d, m), n = ans[d];
+          if (!n) { clean++; state.dayLog[k] = Object.assign({}, state.dayLog[k], G ? { ok: 1 } : { used: 0 }); return; }
+          state.dayLog[k] = Object.assign({}, state.dayLog[k], { used: n });
+          if (G) state.taperDailyLogs[k] = Math.max(Number(state.taperDailyLogs[k]) || 0, n);
+          else state.slips.push({ ts: m.st + (d - .5) * 864e5, lesson: '', pouches: n });
+        });
+        save(); closeSheet();
+        if (clean === days.length) { toast(clean === 1 ? 'كفو! ورقة جديدة في شجرتك' : 'كفو! ' + leavesW(clean) + ' جديدة في شجرتك', 'leaf'); buzz([15, 30, 15]); }
+        else toast('انسجّل بصدق — ونكمّل من اليوم', 'hand-heart');
+        rerender();
       };
     });
   }
@@ -1641,7 +1719,7 @@
 
   function defaults() {
     return {
-      v: 4, onboarded: false, name: '', supporter: { name: '', phone: '' }, legendSeen: false,
+      v: 5, seen: {}, trustBefore: 0, onboarded: false, name: '', supporter: { name: '', phone: '' }, legendSeen: false,
       quitMode: 'cold_turkey', startDateISO: new Date().toISOString(),
       dailyPouches: 10, pouchMg: 10, canPrice: 25, pouchesPerCan: 20, currency: 'ر.س',
       goalName: 'سماعة رأس عازلة للضوضاء', goalPrice: 1200,
@@ -1665,9 +1743,12 @@
     s.firebaseConfig = Object.assign(defaults().firebaseConfig, (o && o.firebaseConfig) || {});
     s.supporter = Object.assign({ name: '', phone: '' }, (o && o.supporter) || {});
     if (o && (o.v || 0) < 4) { s.theme = 'dark'; s.v = 4; }
+    // v5: days before the upgrade were never tracked — trust them; from now on a day must be seen or answered
+    if (o && o.onboarded && (o.v || 0) < 5) s.trustBefore = Date.now();
+    if ((s.v || 0) < 5) s.v = 5;
     s.planOffset = 0;
     ['reasons', 'shields', 'cravings', 'slips', 'history', 'badgesSeen', 'triggers'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
-    ['completedChallenges', 'taperDailyLogs', 'checkins', 'tasks', 'dayLog'].forEach(k => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
+    ['completedChallenges', 'taperDailyLogs', 'checkins', 'tasks', 'dayLog', 'seen'].forEach(k => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
     return s;
   }
   function migrateV1(o) {
@@ -2019,6 +2100,7 @@
       const count = Math.min(30, m.day) + (m.free ? Math.min(40, Math.floor(m.pd - 30)) : 0);
       const pos = [];
       for (let k = 1; k <= count; k++) {
+        if (k <= 30 && (m.free || k < m.day) && dayStatus(k, m) !== 'done') continue;
         let L = TREE.leaf[k]; if (!L) continue;
         if (L.avail > D + .25) L = { x: tip.x + (k % 2 ? -8 : 8), y: tip.y + 2 - Math.floor((k - 1) / 2) * 6, rot: k % 2 ? -50 : 50 };
         pos.push([k, L]);
@@ -2060,7 +2142,9 @@
   function sceneCaption(m) {
     if (m.prep) return 'علبتك القديمة مغلقة وبذرتك جاهزة — تُفتح يوم إقلاعك';
     if (m.free) return 'جذور شجرتك كسرت العلبة — لم تعد تحتاجها';
-    const n = Math.min(30, Math.floor(m.pd)), what = m.gradual ? 'في خطتك' : state.useNRT ? 'بلا أظرف' : 'بلا نيكوتين';
+    const n = cleanDays(m), u = unknownDays(m).length;
+    if (u) return `${n ? leavesW(n) : 'ما فيه أوراق بعد'} — ${u === 1 ? 'يوم واحد ما أكّدته' : daysW(u) + ' ما أكّدتها'}`;
+    const what = m.gradual ? 'في خطتك' : state.useNRT ? 'بلا أظرف' : 'بلا نيكوتين';
     return n ? `${leavesW(n)} — ورقة لكل يوم كامل ${what}` : `أول ورقة تنبت اليوم — ورقة لكل يوم كامل ${what}`;
   }
   function openLegend() {
@@ -2350,7 +2434,7 @@
       items.push({ kind: 'region', c, st: cur > c.to ? 'done' : cur >= c.from ? 'cur' : 'locked' });
       for (let d = c.from; d <= c.to; d++) {
         const D = DAYS.find(x => x.day === d) || {};
-        items.push({ kind: 'day', day: d, t: D.t, ms: D.ms, final: d === 30, st: d < cur ? 'done' : d === cur ? 'cur' : 'locked' });
+        items.push({ kind: 'day', day: d, t: D.t, ms: D.ms, final: d === 30, st: d < cur ? dayStatus(d, m) : d === cur ? 'cur' : 'locked' });
       }
     });
     items.push({ kind: 'region', guard: true, st: m.free ? 'cur' : 'locked' });
@@ -2377,8 +2461,8 @@
   function mapNodeHTML(it, x, y, W, m) {
     const cur = it.st === 'cur', locked = it.st === 'locked', gold = !!(it.ms || it.final);
     const r = cur ? 36 : 30;
-    const icon = it.kind === 'start' ? 'flag' : it.final ? 'crown' : cur ? '' : locked ? (gold ? 'star' : 'lock') : (gold ? 'star' : 'check');
-    const inner = icon ? ic(icon) : `<span class="num">${ar(it.kind === 'week' ? it.w + 5 : it.day)}</span>`;
+    const icon = it.kind === 'start' ? 'flag' : it.final ? 'crown' : cur ? '' : locked ? (gold ? 'star' : 'lock') : it.st !== 'done' ? '' : (gold ? 'star' : 'check');
+    const inner = icon ? ic(icon) : `<span class="num">${it.st === 'unknown' ? '؟' : ar(it.kind === 'week' ? it.w + 5 : it.day)}</span>`;
     const act = it.kind === 'start' ? 'data-action="tab" data-tab="today"'
       : it.kind === 'week' ? `data-action="mapWeek" data-w="${it.w}" data-st="${it.st}"`
       : `data-action="mapDay" data-day="${it.day}" data-st="${it.st}"`;
@@ -2386,7 +2470,7 @@
     if (it.kind === 'start') { kick = 'التحضير — أنت هنا'; title = 'كمّل تحضيرك من «اليوم»'; }
     else if (it.kind === 'week') { kick = 'الأسبوع ' + ar(it.w + 5) + (cur ? ' — أنت هنا' : ''); title = locked ? '' : it.t; }
     else {
-      kick = 'اليوم ' + ar(it.day) + (cur ? ' — أنت هنا' : it.ms && !it.final ? ' — ' + it.ms : '');
+      kick = 'اليوم ' + ar(it.day) + (cur ? ' — أنت هنا' : it.st === 'unknown' ? ' — ما أكّدته' : it.st === 'slip' ? (m.gradual ? ' — زدت وكمّلت' : ' — تعثّرت وكمّلت') : it.ms && !it.final ? ' — ' + it.ms : '');
       title = it.final ? 'تاج النقاء' : locked ? '' : it.t;
     }
     const right = x < W / 2, gap = r + 12;
@@ -2438,8 +2522,11 @@
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
   }
 
+  function reviewCTA(unk) {
+    return `<button class="rv-cta" data-action="reviewDays">${ic('circle-help', 'sm')}<span class="grow">${unk.length === 1 ? 'عندك يوم ما أكّدته' : 'عندك ' + daysW(unk.length) + ' ما أكّدتها'}</span><b>أكّدها</b>${ic('chevron-left', 'sm')}</button>`;
+  }
   RENDER.journey = function () {
-    const m = metrics();
+    const m = metrics(), unk = unknownDays(m);
     const done = m.prep ? 0 : Math.min(30, Math.floor(m.pd));
     let html = `<header class="topbar"><h1 class="h1">رحلتك</h1></header>`;
     if (m.prep) {
@@ -2455,6 +2542,7 @@
         <div class="j-big num">${nf(30)} <small>/ ٣٠ — خلّصتها</small></div>
         <p class="small ink2" style="margin:6px 0 12px">خطة الحماية: الأسبوع ${ar(aw + 5)} من ${ar(AFTER30.length + 4)}</p>
         <div class="bar"><i style="width:${((aw + 1) / AFTER30.length) * 100}%"></i></div>
+        ${unk.length ? reviewCTA(unk) : ''}
       </section>`;
     } else {
       html += `<section class="card">
@@ -2463,7 +2551,7 @@
           ${m.logTaper ? `<span class="chip sand">${ic('trending-down', 'xs')} حصة اليوم ${nf(m.allowed)}</span>` : ''}
         </div>
         <div class="bar" style="margin-top:14px"><i style="width:${Math.max(2, done / 30 * 100)}%"></i></div>
-        <p class="xs muted" style="margin:10px 0 0">${ic('map', 'xs')} كل يوم تعدّيه يفتح لك محطة جديدة في الخريطة</p>
+        ${unk.length ? reviewCTA(unk) : `<p class="xs muted" style="margin:10px 0 0">${ic('map', 'xs')} كل يوم تعدّيه يفتح لك محطة جديدة في الخريطة</p>`}
       </section>`;
     }
     html += `<div class="map" id="jmap"></div>`;
@@ -2790,6 +2878,7 @@
   }
   function tick() {
     const m = metrics();
+    if (state.onboarded && !m.prep) markSeen();
     const dk = dateKey();
     const dayChanged = lastDay !== null && (m.day !== lastDay || m.prep !== lastPrep || (lastDK && dk !== lastDK));
     lastDay = m.day; lastPrep = m.prep; lastDK = dk;
@@ -3317,7 +3406,8 @@
     supporter: () => openSupporter(),
     meSeg: el => { meSeg = el.dataset.v; RENDER.me(); },
     support: () => openSupport(),
-    mapDay: el => { const m = metrics(), d = +el.dataset.day; if (el.dataset.st === 'locked') mapLocked(el, (d - 1) * 24 - m.pd * 24 + m.prepH); else openDay(d); },
+    mapDay: el => { const m = metrics(), d = +el.dataset.day; if (el.dataset.st === 'locked') mapLocked(el, (d - 1) * 24 - m.pd * 24 + m.prepH); else if (el.dataset.st === 'unknown') openDayReview([d]); else openDay(d); },
+    reviewDays: () => { const u = unknownDays(metrics()); if (u.length) openDayReview(u); },
     mapWeek: el => { const m = metrics(), w = +el.dataset.w; if (el.dataset.st === 'locked') mapLocked(el, (30 + 7 * w - m.pd) * 24); else openGuardWeek(w); },
     jBody: () => openBodySheet(),
     ckMood: el => { checkinDraft.mood = +el.dataset.v; buzz(); RENDER.today(); },

@@ -74,9 +74,21 @@ const fs = require('fs');
 
   // Cold mode screens
   await p.evaluate(() => { state.quitMode = 'cold_turkey'; state.startDateISO = new Date(Date.now() - 12.2 * 864e5).toISOString(); state.badgesSeen = BADGES.filter(b => b.ok(metrics())).map(b => b.id); state.lastBackup = 0; state.backupNudge = ''; save(); });
-  await tab('journey'); await tab('today'); await shot('06-today'); await shot('06-today-full', true);
-  const cap = await p.textContent('#view-today .hero-body p.small');
-  ok('caption counts completed days', cap.includes('١٢'), cap);
+  // Honest days: time keeps counting, but a day earns its leaf only once we know how it went
+  const honestA = await p.evaluate(() => { const m = metrics(); return { unk: unknownDays(m).length, clean: cleanDays(m) }; });
+  ok('days without the app stay unconfirmed', honestA.unk > 0, JSON.stringify(honestA));
+  await tab('journey');
+  await p.click('[data-action="reviewDays"]'); await p.waitForTimeout(400); await shot('06a-review');
+  await p.click('.rv-row >> nth=0 >> [data-v="1"]'); await p.click('#rv-save'); await p.waitForTimeout(400);
+  const honestB = await p.evaluate(() => { const m = metrics(); const st = Array.from({ length: 12 }, (_, i) => dayStatus(i + 1, m)); return { unk: unknownDays(m).length, clean: cleanDays(m), slip: st.filter(x => x === 'slip').length }; });
+  ok('review confirms the days, a slip stays honest', honestB.unk === 0 && honestB.slip >= 1 && honestB.clean === 12 - honestB.slip, JSON.stringify(honestB));
+  ok('upgrade trusts days before it', await p.evaluate(() => {
+    const keep = state; state = normalize({ v: 4, onboarded: true, quitMode: 'cold_turkey', startDateISO: new Date(Date.now() - 9.5 * 864e5).toISOString() });
+    const r = unknownDays(metrics()).length === 0 && state.v === 5; state = keep; return r;
+  }));
+  await tab('today'); await shot('06-today'); await shot('06-today-full', true);
+  const cap = await p.textContent('#view-today .hero-body p.small'), leavesTxt = await p.evaluate(n => leavesW(n), honestB.clean);
+  ok('caption counts confirmed days', cap.includes(leavesTxt), cap);
   await p.click('#rest-tasks summary'); await shot('07-rest-open', true);
   await p.click('#view-today [data-action="settings"]'); await shot('08-settings', true);
   await p.click('#sheet-body [data-action="reminders"]'); await shot('09-reminders');
@@ -88,7 +100,7 @@ const fs = require('fs');
   // Journey map: one station per day — passed days open, today glows, the rest stay locked
   const mapState = await p.$$eval('#jmap .mnode[data-action="mapDay"]', els => els.map(e => e.dataset.st));
   ok('map has 30 day stations', mapState.length === 30, mapState.length);
-  ok('map: 12 open, today is 13, 17 locked', mapState.filter(x => x === 'done').length === 12 && mapState[12] === 'cur' && mapState.filter(x => x === 'locked').length === 17, mapState.join(','));
+  ok('map: 12 open, today is 13, 17 locked', mapState.filter(x => x === 'done' || x === 'slip').length === 12 && mapState.includes('slip') && mapState[12] === 'cur' && mapState.filter(x => x === 'locked').length === 17, mapState.join(','));
   await p.click('#jmap .mnode[data-day="20"]'); await p.waitForTimeout(300);
   ok('locked station stays closed', !(await p.isVisible('#sheet-body')) && (await p.textContent('#toast-text')).includes('مقفلة'), await p.textContent('#toast-text'));
   await p.click('#jmap .mnode[data-day="5"]'); await p.waitForTimeout(400);
