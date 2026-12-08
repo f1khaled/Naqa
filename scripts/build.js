@@ -15,5 +15,24 @@ for (const n of used) {
   icons[n] = fs.readFileSync(f, 'utf8').replace(/[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>[\s\S]*/, '').replace(/\s*\n\s*/g, '').replace(/ \/>/g, '/>');
 }
 if (missing.length) { console.error('Missing icons:', missing.join(', ')); process.exit(1); }
-fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('__ICONS__', JSON.stringify(icons)));
-console.log('index.html built with', Object.keys(icons).length, 'icons');
+// Daily voice messages: media/audio/day-NN.(m4a|mp3|aac). The app only offers the days found here.
+const audioDir = path.join(root, 'media/audio'), audio = {};
+if (fs.existsSync(audioDir)) for (const f of fs.readdirSync(audioDir).sort()) {
+  const m = f.match(/^day-(\d{2})\.(m4a|mp3|aac)$/);
+  // ?v= changes when a day is re-recorded, so the cached copy is replaced
+  if (m && +m[1] >= 1 && +m[1] <= 30) audio[+m[1]] = f + '?v=' + fs.statSync(path.join(audioDir, f)).size.toString(36);
+}
+// Their text ("read it instead") comes from content/audio-scripts.md -> media/transcripts.json
+const scripts = path.join(root, 'content/audio-scripts.md');
+if (fs.existsSync(scripts)) {
+  const toInt = t => +t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const body = fs.readFileSync(scripts, 'utf8').split('\n## مقاطع الموشن')[0], tr = {};
+  for (const sec of body.split('\n### ').slice(1)) {
+    const nl = sec.indexOf('\n'), m = sec.slice(0, nl).match(/^اليوم ([٠-٩]+)/);
+    if (m) tr[toInt(m[1])] = sec.slice(nl).replace(/\n---[\s\S]*$/, '').trim();
+  }
+  fs.mkdirSync(path.join(root, 'media'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'media/transcripts.json'), JSON.stringify(tr));
+}
+fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('__ICONS__', JSON.stringify(icons)).replace('__AUDIO__', JSON.stringify(audio)));
+console.log('index.html built with', Object.keys(icons).length, 'icons and', Object.keys(audio).length, 'voice messages');

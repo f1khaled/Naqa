@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build.js",
     "serve": "python3 -m http.server 8765",
-    "test": "node tests/regression.js && node tests/click-all.js"
+    "test": "node tests/regression.js && node tests/audio.js && node tests/click-all.js"
   },
   "devDependencies": { "lucide-static": "0.460.0" }
 }

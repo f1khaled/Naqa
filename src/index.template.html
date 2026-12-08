@@ -1078,6 +1078,21 @@
     .ss-done:active { transform: scale(.98); }
     @media (max-width: 350px) { .session .ss-link { font-size: 13px; } }
     @media (max-height: 640px) { .ss-center { gap: 14px; } .ss-stage { width: min(300px, 80vw, 38vh); } .ss-word { font-size: 22px; } .ss-phase { font-size: 14px; } }
+    /* daily voice message */
+    .au { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--surface); }
+    .au-btn { flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--sage); color: var(--on-accent); box-shadow: 0 6px 16px -8px var(--sage); }
+    .au-btn:active { transform: scale(.94); }
+    .au-btn svg { margin-left: 2px; }
+    .au.playing .au-btn svg, .au.loading .au-btn svg { margin: 0; }
+    .au.loading .au-btn svg { animation: spin 1s linear infinite; }
+    .au-mid { flex: 1; min-width: 0; }
+    .au-track { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+    .au-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--sage); transition: width .25s linear; }
+    .au-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+    .au-time { direction: ltr; }
+    .callout .au { margin-top: 2px; }
+    .au-read { margin-top: 8px; }
+    .au-text p { margin: 0 0 12px; font-size: 16px; line-height: 2; color: var(--ink); }
   </style>
 </head>
 <body>
@@ -1155,6 +1170,8 @@
   'use strict';
   /* Icons: Lucide v0.460.0 (ISC License) — inlined for offline use */
   const ICONS = __ICONS__;
+  // daily voice messages found in media/audio at build time: { day: filename }
+  const AUDIO = __AUDIO__;
 
   /* =========================================================
      CONTENT
@@ -1519,7 +1536,9 @@
         { id: 'pm', icon: 'moon-star', when: 'قبل النوم', t: 'مراجعة دقيقة: مزاجك، رغبتك، واستخدمت ظرف أو لا', act: 'evening', btn: 'ابدأ المراجعة' }
       ];
     }
-    return planTasks(m.day);
+    const t = planTasks(m.day);
+    if (audioOK(m.day)) t.unshift({ id: 'audio', icon: 'headphones', when: 'رسالة اليوم', t: 'اسمع رسالة يومك — دقيقة عن اللي يصير لك اليوم', act: 'audioPlay' });
+    return t;
   }
   function nextTask(tasks, scope) {
     const undone = tasks.filter(t => !isTaskDone(scope, t));
@@ -1528,6 +1547,100 @@
     if (h >= 19) { const pm = undone.find(t => t.id === 'pm'); if (pm) return pm; }
     return undone.find(t => t.id !== 'pm') || undone[0];
   }
+  /* =========================================================
+     DAILY VOICE MESSAGE — only on the cold path without NRT, never before its day
+     ========================================================= */
+  const audioOK = day => !!AUDIO[day] && state.quitMode !== 'gradual' && !state.useNRT;
+  const AUD = { el: null, day: 0, url: '', loading: false, unlock: '' };
+  let TRANSCRIPTS = null;
+  const fmtClock = sec => { const s = Math.max(0, Math.ceil(sec)); return ar(Math.floor(s / 60) + ':' + pad2(s % 60)); };
+  // a tiny silent wav: played inside the tap so iOS lets the same element play later
+  function silentWav() {
+    if (AUD.unlock) return AUD.unlock;
+    const n = 400, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+    let bin = ''; b.forEach(x => { bin += String.fromCharCode(x); });
+    return (AUD.unlock = 'data:audio/wav;base64,' + btoa(bin));
+  }
+  function audioEl() {
+    if (AUD.el) return AUD.el;
+    const a = new Audio(); a.preload = 'auto';
+    ['timeupdate', 'play', 'pause', 'loadedmetadata'].forEach(ev => a.addEventListener(ev, audioUI));
+    a.addEventListener('ended', audioEnded);
+    return (AUD.el = a);
+  }
+  const audioPlaying = day => AUD.day === day && (AUD.loading || (AUD.el && AUD.url && !AUD.el.paused));
+  function audioPause() { if (AUD.el && !AUD.el.paused) AUD.el.pause(); }
+  async function audioToggle(day) {
+    const a = audioEl();
+    if (AUD.day === day && AUD.url) { if (a.paused) { if (a.ended) a.currentTime = 0; a.play().catch(() => {}); } else a.pause(); return; }
+    if (AUD.loading) return;
+    a.pause(); a.src = silentWav(); a.play().catch(() => {});
+    AUD.day = day; AUD.loading = true; if (AUD.url) { URL.revokeObjectURL(AUD.url); AUD.url = ''; }
+    audioUI(); buzz(8);
+    try {
+      const r = await fetch('media/audio/' + AUDIO[day]);
+      if (!r.ok) throw new Error(r.status);
+      const blob = await r.blob();
+      if (AUD.day !== day) return;
+      AUD.url = URL.createObjectURL(blob); AUD.loading = false;
+      a.src = AUD.url; await a.play();
+    } catch (e) {
+      if (AUD.day !== day) return;
+      AUD.loading = false; AUD.day = 0; audioUI();
+      toast('ما قدرنا نشغّل الرسالة — تأكد من النت وجرّب مرة ثانية', 'wifi-off');
+    }
+  }
+  function audioDone(day) {
+    const sc = String(day);
+    if (state.tasks[sc] && state.tasks[sc].audio) return false;
+    setTask(sc, 'audio', true); save(); return true;
+  }
+  function audioUI() {
+    const a = AUD.el;
+    $$('[data-au]').forEach(box => {
+      const day = +box.dataset.au, on = AUD.day === day;
+      const load = on && AUD.loading, playing = on && !load && a && AUD.url && !a.paused;
+      const dur = on && a && AUD.url && isFinite(a.duration) ? a.duration : 0, cur = dur ? a.currentTime : 0;
+      box.classList.toggle('loading', !!load); box.classList.toggle('playing', !!playing);
+      const btn = $('.au-btn', box), want = load ? 'loader' : playing ? 'pause' : 'play';
+      if (btn.dataset.ic !== want) { btn.dataset.ic = want; btn.innerHTML = ic(want, 'sm'); btn.setAttribute('aria-label', playing ? 'إيقاف الرسالة' : 'شغّل الرسالة'); }
+      $('.au-track i', box).style.width = (dur ? cur / dur * 100 : 0).toFixed(1) + '%';
+      $('.au-lbl', box).textContent = load ? 'يحمّل…' : playing ? 'تسمع الحين' : dur && a.ended ? 'سمعتها' : cur ? 'متوقفة' : 'قرابة دقيقة';
+      $('.au-time', box).textContent = dur && !a.ended ? fmtClock(dur - cur) : '';
+    });
+    if (!a || !AUD.url || a.paused) return;
+    // most of it heard = the task is done
+    if (a.duration && a.currentTime / a.duration >= .85) audioDone(AUD.day);
+    // only play while its player is on screen
+    const vis = $$('[data-au="' + AUD.day + '"]').some(x => x.offsetParent !== null);
+    if (!vis) a.pause();
+  }
+  function audioEnded() {
+    const fresh = audioDone(AUD.day); audioUI();
+    if (fresh) { buzz([12, 24, 12]); toast('كفو — سمعت رسالة يومك', 'headphones'); }
+    if (currentTab === 'today' && $('#sheet-layer').hidden) setTimeout(() => { if (AUD.el && AUD.el.paused) RENDER.today(); }, 900);
+  }
+  function audioBlock(day) {
+    return `<div class="au" data-au="${day}">
+      <button class="au-btn" data-action="audioToggle" data-day="${day}" data-ic="play" aria-label="شغّل الرسالة">${ic('play', 'sm')}</button>
+      <div class="au-mid"><div class="au-track"><i></i></div><div class="au-meta"><span class="au-lbl">قرابة دقيقة</span><span class="au-time num"></span></div></div>
+    </div>`;
+  }
+  async function audioRead(day) {
+    audioPause();
+    try { TRANSCRIPTS = TRANSCRIPTS || await (await fetch('media/transcripts.json')).json(); } catch (e) { /* offline */ }
+    const txt = TRANSCRIPTS && TRANSCRIPTS[day];
+    if (!txt) { toast('ما قدرنا نجيب النص — تأكد من النت وجرّب مرة ثانية', 'wifi-off'); return; }
+    audioDone(day);
+    if (currentTab === 'today') RENDER.today();
+    openSheet(`
+      <div class="row"><span class="ibox sm">${ic('headphones', 'sm')}</span><div class="grow"><div class="xs muted">رسالة اليوم ${ar(day)}</div><h2 class="h2">${DAYS[day - 1].t}</h2></div></div>
+      <div class="au-text">${txt.split(/\n{2,}/).map(par => `<p>${esc(par).replace(/\n/g, '<br>')}</p>`).join('')}</div>
+      <button class="btn block" data-action="closeSheet">تم</button>`);
+  }
+
   /* Recovery checks: repeated slips (cold) or over-allowance runs (gradual) */
   function dayKeysBack(n) { const out = []; const d = new Date(); for (let i = 0; i < n; i++) { out.push(dateKey(d)); d.setDate(d.getDate() - 1); } return out; }
   function relapseAlert(m) {
@@ -2294,7 +2407,7 @@
     const scope = taskScope(m);
     const tasks = todayTasks(m);
     const doneN = tasks.filter(t => isTaskDone(scope, t)).length;
-    const nxt = nextTask(tasks, scope);
+    const nxt = (!m.prep && !m.free && audioPlaying(m.day) && tasks.find(t => t.id === 'audio')) || nextTask(tasks, scope);
     const alert = relapseAlert(m);
 
     let html = `
@@ -2348,7 +2461,14 @@
     const title = m.prep ? 'خطة التحضير' : 'خطتك اليوم';
     html += `<section class="card plan">
       <div class="row between" style="margin-bottom:12px"><h2 class="h3">${title}</h2><span class="chip ${doneN === tasks.length ? 'sage' : ''} num">${ar(doneN)} من ${ar(tasks.length)}</span></div>`;
-    if (nxt) {
+    if (nxt && nxt.id === 'audio') {
+      html += `<div class="next-task ${justArrived ? 'arriving' : ''}">
+        <div class="xs sage bold">${ic('headphones', 'xs')} مهمتك التالية — رسالة اليوم ${ar(m.day)}</div>
+        <p class="h3" style="margin:6px 0 12px;line-height:1.7">${DAYS[m.day - 1].t}</p>
+        ${audioBlock(m.day)}
+        <button class="link-btn au-read" data-action="audioRead" data-day="${m.day}">اقرأها بدل ما تسمعها</button>
+      </div>`;
+    } else if (nxt) {
       html += `<div class="next-task ${justArrived ? 'arriving' : ''}">
         <div class="xs sage bold">${ic('play', 'xs')} مهمتك التالية — ${nxt.when || 'الآن'}</div>
         <p class="h3" style="margin:6px 0 12px;line-height:1.7">${nxt.t}</p>
@@ -2382,6 +2502,7 @@
     }
 
     $('#view-today').innerHTML = html;
+    audioUI();
     lastDay = m.day; lastPrep = m.prep;
     justArrived = false;
     updateLive(m);
@@ -2994,6 +3115,7 @@
     openSheet(`
       <div class="row between"><span class="chip sage">اليوم ${ar(day)} — الأسبوع ${ar(ch.n)}</span>${d.ms ? `<span class="chip sand">${ic('star', 'xs')} ${d.ms}</span>` : ''}</div>
       <h2 class="h1">${d.t}</h2>
+      ${!ahead && audioOK(day) ? `<div class="callout sage"><div class="callout-title sage">${ic('headphones', 'xs')} رسالة اليوم</div>${audioBlock(day)}<button class="link-btn au-read" data-action="audioRead" data-day="${day}">اقرأها</button></div>` : ''}
       ${ahead ? `<p class="xs muted" style="margin:-6px 0 0">${ic('eye', 'xs')} نظرة مسبقة — تبدأ هذا اليوم ${m.prep ? 'بعد يوم إقلاعك' : 'بعد ' + daysW(day - m.day)}</p>` : ''}
       <div class="callout sage"><div class="callout-title sage">${ic('activity', 'xs')} ما يحدث في جسدك</div><p class="small" style="margin:0;line-height:1.85">${d.body}</p></div>
       <div class="callout"><div class="callout-title">${ic('heart', 'xs')} ما قد تشعر به</div><p class="small ink2" style="margin:0;line-height:1.85">${d.feel}</p></div>
@@ -3001,6 +3123,7 @@
         <div class="col" style="gap:8px">${planTasks(day).map(t => `<div class="row small" style="align-items:flex-start;line-height:1.75">${ic(t.icon, 'xs sand')}<span><b>${t.when}:</b> ${t.t}</span></div>`).join('')}</div></div>
       <p class="small sand" style="margin:0">${ic('lightbulb', 'xs')} ${d.tip}</p>
       <button class="btn block" data-action="closeSheet">إغلاق</button>`);
+    audioUI();
   }
   function openBadge(id) {
     const m = metrics(), b = BADGES.find(x => x.id === id), on = b.ok(m);
@@ -3116,6 +3239,7 @@
   const SESSION_LEN = 180;
   const sess = { end: 0, left: SESSION_LEN, paused: false, timer: null };
   function sessionStart() {
+    audioPause();
     sess.left = SESSION_LEN; sess.paused = false; sess.end = Date.now() + SESSION_LEN * 1000;
     const se = $('#session'); se.classList.remove('paused'); $('#ss-pause').innerHTML = ic('pause', 'sm');
     breathStop(); se.hidden = false; document.body.style.overflow = 'hidden';
@@ -3423,7 +3547,7 @@
     const m = metrics(), scope = taskScope(m);
     const t = todayTasks(m).find(x => x.id === id); if (!t) return;
     const done = isTaskDone(scope, t);
-    const open = { sessionStart, evening: openEvening, support: openSupport, openLetter, supporter: openSupporter, reminders: openReminders, shieldNew: () => openShieldEditor(-1) };
+    const open = { audioPlay: () => { audioToggle(m.day); RENDER.today(); }, sessionStart, evening: openEvening, support: openSupport, openLetter, supporter: openSupporter, reminders: openReminders, shieldNew: () => openShieldEditor(-1) };
     if (t.act && (!done || t.id === 'pm' || primary)) { open[t.act](); return; }
     const commit = () => {
       setTask(scope, id, !done); save();
@@ -3471,6 +3595,8 @@
     editGoal: () => openOnb('why'),
     editPlan: () => openOnb('usage'),
     taskGo: el => runTask(el.dataset.id, true),
+    audioToggle: el => audioToggle(+el.dataset.day),
+    audioRead: el => audioRead(+el.dataset.day),
     taskRow: el => runTask(el.dataset.id, false),
     evening: () => openEvening(),
     shieldNew: () => openShieldEditor(-1),
