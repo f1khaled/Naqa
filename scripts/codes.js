@@ -8,6 +8,8 @@ const root = path.join(__dirname, '..'), dir = path.join(root, 'keys');
 const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 // must match keyNorm() in the app
 const norm = s => {
+  const hit = String(s || '').match(/N\s*Q[\s\-–]*([0-9A-Z]{4})[\s\-–]*([0-9A-Z]{4})[\s\-–]*([0-9A-Z]{4})(?![0-9A-Z])/i);
+  if (hit) s = hit[1] + hit[2] + hit[3];
   s = String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase().replace(/[^0-9A-Z]/g, '')
     .replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V');
   return s.length === 14 && s.startsWith('NQ') ? s.slice(2) : s;

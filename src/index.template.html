@@ -462,6 +462,13 @@
     .bar-val { position: absolute; font-size: 11.5px; font-weight: 700; color: var(--ink); transform: translateY(-20px); }
     .bar-lbl { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
     .baseline { height: 1px; background: var(--line-2); margin-top: -1px; }
+    .tp-bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding-top: 10px; direction: rtl; }
+    .tp-col { flex: 1; position: relative; height: 100%; display: flex; align-items: flex-end; }
+    .tp-fill { width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--sage); }
+    .tp-fill.over { background: var(--sand); }
+    .tp-col.future .tp-fill { background: transparent; }
+    .tp-cap { position: absolute; left: -1px; right: -1px; height: 2px; border-radius: 1px; background: var(--ink-3); opacity: .55; }
+    .tp-lbls { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); margin-top: 6px; }
     .hbar { display: grid; grid-template-columns: 96px 1fr 28px; gap: 10px; align-items: center; font-size: 13px; }
     .hbar .track { height: 10px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
     .hbar .track i { display: block; height: 100%; border-radius: 4px; background: var(--sage); }
@@ -566,6 +573,7 @@
       padding: 10px 16px; border-radius: 99px;
       background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-2);
       font-size: 13px; font-weight: 600;
+      pointer-events: none; /* never swallow taps on the buttons under it */
       box-shadow: 0 14px 30px -12px rgba(0,0,0,.5);
       transition: transform .4s var(--ease), visibility 0s .4s;
     }
@@ -1358,13 +1366,13 @@
   ].map((d, i) => Object.assign({ day: i + 1 }, d));
 
   const BODY = [
-    { h: 2, icon: 'droplet', t: 'النيكوتين يتناقص', d: 'بعد قرابة ساعتين ينخفض النيكوتين في دمك إلى النصف.' },
-    { h: 12, icon: 'heart-pulse', t: 'قلب أهدأ', d: 'يزول الأثر المنبّه للنيكوتين، فيميل النبض وضغط الدم إلى الاستقرار.' },
-    { h: 72, icon: 'sparkles', t: 'نواتج النيكوتين تخرج', d: 'خرج النيكوتين ومعظم نواتجه من جسدك، وتبلغ أعراض الانسحاب ذروتها ثم تبدأ بالانحسار.' },
+    { h: 2, nic: 1, icon: 'droplet', t: 'النيكوتين يتناقص', d: 'بعد قرابة ساعتين ينخفض النيكوتين في دمك إلى النصف.' },
+    { h: 12, nic: 1, icon: 'heart-pulse', t: 'قلب أهدأ', d: 'يزول الأثر المنبّه للنيكوتين، فيميل النبض وضغط الدم إلى الاستقرار.' },
+    { h: 72, nic: 1, icon: 'sparkles', t: 'نواتج النيكوتين تخرج', d: 'خرج النيكوتين ومعظم نواتجه من جسدك، وتبلغ أعراض الانسحاب ذروتها ثم تبدأ بالانحسار.' },
     { h: 168, icon: 'flower-2', t: 'تذوّق ونفَس أنقى', d: 'يتحسن الإحساس بالطعم ويقل تهيّج الفم.' },
     { h: 336, icon: 'leaf', t: 'التئام أنسجة الفم', d: 'تتحسن التغيّرات الموضعية في مكان الظرف تدريجياً خلال أسابيع.' },
     { h: 672, icon: 'brain', t: 'انحسار الانسحاب', d: 'تخف معظم أعراض الانسحاب — التهيّج والقلق وصعوبة التركيز — خلال ٢–٤ أسابيع.' },
-    { h: 2160, icon: 'orbit', t: 'مستقبلات متوازنة', d: 'تشير دراسات تصوير الدماغ إلى عودة مستقبلات النيكوتين لمستويات قريبة من غير المستخدمين خلال ٦–١٢ أسبوعاً.' },
+    { h: 2160, nic: 1, icon: 'orbit', t: 'مستقبلات متوازنة', d: 'تشير دراسات تصوير الدماغ إلى عودة مستقبلات النيكوتين لمستويات قريبة من غير المستخدمين خلال ٦–١٢ أسبوعاً.' },
     { h: 4380, icon: 'mountain', t: 'نصف عام من الثبات', d: 'تصبح الرغبات ذكريات نادرة، ويقل احتمال الانتكاس كثيراً.' },
     { h: 8760, icon: 'crown', t: 'عام من الحرية', d: 'لثة أصح، وجيب أوفر، وهوية جديدة راسخة.' }
   ];
@@ -1438,6 +1446,7 @@
     { t: 'عتبة الأشهر الثلاثة', d: 'بعد قرابة ثلاثة أشهر يقل خطر الانتكاس كثيراً. استمر في الحذر بلا خوف.' }
   ];
   /* ---------- Plan engine: content for the gradual path ---------- */
+  const GRADUAL_TITLES = { 1: ['أول يوم في التدرّج', ''], 3: ['إيقاع جديد يبدأ', ''], 7: ['أسبوع من التدرّج', 'أسبوع'], 28: ['يوم الصفر', 'الصفر'] };
   const GRADUAL_DAYS = {
     1: { body: 'اليوم تبدأ حصتك المخفّضة. يحصل جسدك على نيكوتين أقل مما اعتاد، فيبدأ التكيّف تدريجياً دون صدمة الانسحاب الكاملة.', act: 'حط حصة اليوم في علبة وحدة، وخلّ الباقي في البيت أو عند أحد.' },
     2: { body: 'قد تشعر برغبة أكثر من المعتاد بين الأظرف؛ هذا جسدك يتعلّم فترات أطول دون نيكوتين.', act: 'خلّ بين كل ظرفين ساعة على الأقل، واستخدم «نجدة» بينها.' },
@@ -1453,7 +1462,8 @@
   const dayContent = (day, gradual = state.quitMode === 'gradual') => {
     const d = DAYS[day - 1];
     const g = gradual ? GRADUAL_DAYS[day] || {} : {};
-    return Object.assign({}, d, { body: g.body || d.body, act: g.act || d.act });
+    const gt = gradual ? GRADUAL_TITLES[day] : null; // cold titles that would be untrue while still tapering
+    return Object.assign({}, d, { body: g.body || d.body, act: g.act || d.act }, gt ? { t: gt[0], ms: gt[1] } : {});
   };
 
   const TRIGGER_PLANS = {
@@ -1469,12 +1479,11 @@
     other: 'طبّق خطتك اللي كتبتها لهالموقف'
   };
   const WEEK_GOALS = [
-    { c: 'صفر أظرف، و«نجدة» عند كل رغبة', g: (a, mg) => `حصة ${nf(a)} ${pouchNoun(a)} يومياً بتركيزك الحالي (${nf(mg)} ملغ)` },
-    { c: 'اعبر كل مواقفك الخطرة مرة بدون ظرف', g: (a, mg) => `حصة ${nf(a)} ${pouchNoun(a)} بتركيز ${nf(mg)} ملغ أو أقل، وموقف واحد بدون ظرف` },
-    { c: 'رغبات أقل وأخف من الأسبوع الأول', g: (a, mg) => `حصة ${nf(a)} ${pouchNoun(a)} بتركيز ${nf(mg)} ملغ أو أقل، ولا ظرف قبل الظهر` },
-    { c: 'جهّز ردك على «ظرف واحد بس»', g: (a, mg) => `حصة ${nf(a)} بتركيز ${nf(mg)} ملغ أو أقل، ثم صفر من اليوم ٢٨` }
+    { c: 'صفر أظرف، و«نجدة» عند كل رغبة', g: (a, mg) => `حصة ${pouchesW(a)} يومياً بتركيزك الحالي (${nf(mg)} ملغ)` },
+    { c: 'اعبر كل مواقفك الخطرة مرة بدون ظرف', g: (a, mg) => `حصة ${pouchesW(a)} بتركيز ${nf(mg)} ملغ أو أقل، وموقف واحد بدون ظرف` },
+    { c: 'رغبات أقل وأخف من الأسبوع الأول', g: (a, mg) => `حصة ${pouchesW(a)} بتركيز ${nf(mg)} ملغ أو أقل، ولا ظرف قبل الظهر` },
+    { c: 'جهّز ردك على «ظرف واحد بس»', g: (a, mg) => `حصة ${pouchesW(a)} بتركيز ${nf(mg)} ملغ أو أقل، ثم صفر من اليوم ٢٨` }
   ];
-  const pouchNoun = n => (n % 100 >= 3 && n % 100 <= 10) ? 'أظرف' : 'ظرف';
 
   function planCtx(o = {}) {
     return Object.assign({ gradual: state.quitMode === 'gradual', triggers: state.triggers, reasons: state.reasons, daily: state.dailyPouches }, o);
@@ -1517,7 +1526,7 @@
     ];
     if (state.useNRT || (state.dep && state.dep.level === 'high')) t.push({ id: 'med', icon: 'pill', t: state.useNRT ? 'زُر الصيدلي واشترِ بدائل النيكوتين المناسبة لك' : 'اعتمادك عالي: اسأل الصيدلي عن بدائل النيكوتين الطبية', act: 'support', btn: 'اعرف أكثر' });
     // optional: never the next task, not counted in the plan
-    t.push({ id: 'tell', icon: 'users', when: 'اختياري', t: 'أضف شخص يدعمك، وعلّمه بموعد إقلاعك', act: 'supporter', btn: 'أضف شخصك', opt: true, auto: () => !!(state.supporter && state.supporter.name) });
+    t.push({ id: 'tell', icon: 'users', when: 'اختياري', t: 'أضف شخص يدعمك، وعلّمه ' + (state.quitMode === 'gradual' ? 'بموعد بدايتك' : 'بموعد إقلاعك'), act: 'supporter', btn: 'أضف شخصك', opt: true, auto: () => !!(state.supporter && state.supporter.name) });
     return t;
   }
   function isRamadan(d = new Date()) {
@@ -1536,7 +1545,7 @@
   function taskScope(m) { return m.prep ? 'prep' : m.free ? 'f' + dateKey() : String(m.day); }
   function isTaskDone(scope, task) {
     if (task.auto && task.auto()) return true;
-    if (task.id === 'pm') return !!state.checkins[dateKey()];
+    if (task.id === 'pm') return !!state.checkins[logKey()];
     return !!(state.tasks[scope] && state.tasks[scope][task.id]);
   }
   function setTask(scope, id, val) {
@@ -1570,7 +1579,7 @@
   /* =========================================================
      DAILY VOICE MESSAGE — only on the cold path without NRT, never before its day
      ========================================================= */
-  const audioOK = day => !!AUDIO[day] && state.quitMode !== 'gradual' && !state.useNRT;
+  const audioOK = day => !!AUDIO[day] && state.quitMode !== 'gradual';
   const AUD = { el: null, day: 0, url: '', loading: false, unlock: '' };
   let TRANSCRIPTS = null;
   const fmtClock = sec => { const s = Math.max(0, Math.ceil(sec)); return ar(Math.floor(s / 60) + ':' + pad2(s % 60)); };
@@ -1638,6 +1647,8 @@
     if (!vis) a.pause();
   }
   function audioEnded() {
+    // the silent clip played inside the tap (iOS unlock) also ends: only the real message counts
+    if (!AUD.url || AUD.loading || !AUD.el || AUD.el.src !== AUD.url) return;
     const fresh = audioDone(AUD.day); audioUI();
     if (fresh) { buzz([12, 24, 12]); toast('كفو — سمعت رسالة يومك', 'headphones'); }
     if (currentTab === 'today' && $('#sheet-layer').hidden) setTimeout(() => { if (AUD.el && AUD.el.paused) RENDER.today(); }, 900);
@@ -1646,7 +1657,7 @@
     return `<div class="au" data-au="${day}">
       <button class="au-btn" data-action="audioToggle" data-day="${day}" data-ic="play" aria-label="شغّل الرسالة">${ic('play', 'sm')}</button>
       <div class="au-mid"><div class="au-track"><i></i></div><div class="au-meta"><span class="au-lbl">قرابة دقيقة</span><span class="au-time num"></span></div></div>
-    </div>`;
+    </div>${state.useNRT ? `<p class="xs muted" style="margin:8px 0 0;line-height:1.7">${ic('pill', 'xs')} تستخدم بديل طبي؟ أعراضك غالباً أخف، لأن النيكوتين يجيك منه بجرعة مضبوطة.</p>` : ''}`;
   }
   async function audioRead(day) {
     audioPause();
@@ -1662,12 +1673,11 @@
   }
 
   /* Recovery checks: repeated slips (cold) or over-allowance runs (gradual) */
-  function dayKeysBack(n) { const out = []; const d = new Date(); for (let i = 0; i < n; i++) { out.push(dateKey(d)); d.setDate(d.getDate() - 1); } return out; }
   function relapseAlert(m) {
     if (m.prep || m.free || state.alertAck === dateKey()) return null;
-    const [k0, k1, k2, k3] = dayKeysBack(4);
+    const [k0, k1, k2, k3] = [0, 1, 2, 3].map(i => keyAt(m.now - i * 864e5, m.st));
     if (!m.gradual) {
-      const used = new Set(state.slips.filter(s => (s.pouches || 0) > 0 && s.ts >= m.st).map(s => dateKey(new Date(s.ts))));
+      const used = new Set(state.slips.filter(s => (s.pouches || 0) > 0 && s.ts >= m.st).map(s => keyAt(s.ts, m.st)));
       if ((used.has(k0) && used.has(k1)) || (used.has(k1) && used.has(k2))) return 'relapse';
     } else if (m.day >= 5 && m.day < 21 && !(state.taperHold && m.now < state.taperHold.until)) {
       const over = [k1, k2, k3].every((k, i) => (Number(state.taperDailyLogs[k]) || 0) > allowance(Math.max(1, m.day - 1 - i)));
@@ -1700,11 +1710,16 @@
      'slip'    = used (cold) or went over the allowance (gradual) — the counter never resets
      'unknown' = time passed but we don't know — no leaf until the user answers */
   const planDayKey = (d, m) => dateKey(new Date(m.st + (d - .5) * 864e5));
+  // the key every log of "today" is filed under: the plan day (24h from the quit moment), or the date in prep
+  const keyAt = (ts, st) => ts < st ? dateKey(new Date(ts)) : dateKey(new Date(st + (Math.floor((ts - st) / 864e5) + .5) * 864e5));
+  const logKey = (m = metrics()) => keyAt(m.now, m.st);
+  // a hold covers whole plan days from the day it was taken (older holds have no `from`)
+  const holdOn = (h, t0) => !!h && t0 >= (h.from != null ? h.from : h.until - 7 * 864e5) && t0 < h.until;
   function dayLimit(d, m) {
     if (!m.gradual) return 0;
     let a = allowance(d);
     const h = state.taperHold;
-    if (h && m.st + (d - 1) * 864e5 < h.until) a = Math.max(a, h.level);
+    if (holdOn(h, m.st + (d - 1) * 864e5)) a = Math.max(a, h.level);
     return a;
   }
   function markSeen() {
@@ -1720,7 +1735,7 @@
     const t0 = m.st + (d - 1) * 864e5, t1 = t0 + 864e5, lg = state.dayLog[planDayKey(d, m)];
     let used = lg && lg.used != null ? Number(lg.used) || 0 : 0;
     if (m.gradual) used = Math.max(used, Number(state.taperDailyLogs[planDayKey(d, m)]) || 0);
-    else used = Math.max(used, state.slips.filter(s => s.ts >= t0 && s.ts < t1).reduce((a, s) => a + (Number(s.pouches) || 0), 0));
+    used = Math.max(used, state.slips.filter(s => s.ts >= t0 && s.ts < t1).reduce((a, s) => a + (Number(s.pouches) || 0), 0));
     return used > dayLimit(d, m);
   }
   function dayStatus(d, m) {
@@ -1746,7 +1761,6 @@
     if (m.free) for (let d = 31; d <= Math.floor(m.pd); d++) if (!overOn(d, m)) n++;
     return n;
   }
-  const cleanUnit = n => n <= 2 ? 'يوم نظيف' : (n % 100 >= 3 && n % 100 <= 10) ? 'أيام نظيفة' : 'يوماً نظيفاً';
 
   /* Coming back after a gap: one quick sheet about the days we don't know (last 7 at most) */
   function missedDayCheck() {
@@ -1762,47 +1776,50 @@
 
   function openDayReview(days) {
     const m = metrics(), G = m.gradual;
-    const ans = {}; days.forEach(d => { ans[d] = 0; });
+    // nothing is pre-chosen: each day is answered on its own (0 clean, n used, 'x' don't remember)
+    const ans = {}; days.forEach(d => { ans[d] = null; });
     const one = days.length === 1, d0 = days[0];
     const name = d => d === m.day - 1 && !m.free ? 'أمس' : 'اليوم ' + ar(d);
     const title = one ? (d0 === m.day - 1 && !m.free ? 'سؤال سريع عن أمس' : 'كيف كان اليوم ' + ar(d0) + '؟') : 'غبت عنّا ' + daysW(days.length) + ' — كيف كانت؟';
     const okT = G ? 'التزمت' : 'نظيف', badT = G ? 'زدت' : 'استخدمت';
-    const label = () => Object.values(ans).some(Boolean) ? 'احفظ' : one ? (G ? 'التزمت بحصتي' : 'كان نظيف') : (G ? 'التزمت فيها كلها' : 'كلها نظيفة');
+    const left = () => days.filter(d => ans[d] === null).length;
+    const label = () => left() ? (one ? 'اختر وش صار' : 'باقي ' + daysW(left())) : 'احفظ';
     const row = d => {
-      const lim = dayLimit(d, m), n = ans[d];
+      const lim = dayLimit(d, m), n = ans[d], used = typeof n === 'number' && n > 0;
       return `<div class="rv-row" data-d="${d}">
-        <div class="row">
-          <div class="grow"><div class="small bold">${name(d)}</div><div class="xs muted">${fmtDate(m.st + (d - .5) * 864e5, G ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' })}${G ? ' — حصتك ' + nf(lim) : ''}</div></div>
-          <div class="seg" style="width:150px"><button data-v="0" aria-pressed="${!n}">${okT}</button><button data-v="1" aria-pressed="${!!n}">${badT}</button></div>
-        </div>
-        ${n ? `<div class="row rv-count"><span class="xs ink2 grow">${G ? 'كم ظرف استخدمت كله؟' : 'كم ظرف تقريباً؟'}</span><button class="icon-btn sm" data-n="-1" aria-label="أقل">${ic('minus', 'xs')}</button><b class="h3 num" style="min-width:28px;text-align:center">${nf(n)}</b><button class="icon-btn sm" data-n="1" aria-label="أكثر">${ic('plus', 'xs')}</button></div>` : ''}
+        <div class="small bold">${name(d)} <span class="xs muted" style="font-weight:400">— ${fmtDate(m.st + (d - .5) * 864e5, G ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' })}${G ? ' — حصتك ' + nf(lim) : ''}</span></div>
+        <div class="seg"><button data-v="0" aria-pressed="${n === 0}">${okT}</button><button data-v="1" aria-pressed="${used}">${badT}</button><button data-v="x" aria-pressed="${n === 'x'}">ما أتذكر</button></div>
+        ${used ? `<div class="row rv-count"><span class="xs ink2 grow">${G ? 'كم ظرف استخدمت كله؟' : 'كم ظرف تقريباً؟'}</span><button class="icon-btn sm" data-n="-1" aria-label="أقل">${ic('minus', 'xs')}</button><b class="h3 num" style="min-width:28px;text-align:center">${nf(n)}</b><button class="icon-btn sm" data-n="1" aria-label="أكثر">${ic('plus', 'xs')}</button></div>` : ''}
       </div>`;
     };
     openSheet(`
       <div class="row"><span class="ibox">${ic('calendar-check')}</span><div class="grow"><h2 class="h2">${title}</h2><p class="xs muted" style="margin:0">عشان خريطتك وشجرتك تكون صادقة — عدّادك ما يتصفّر</p></div></div>
       <div class="list rv-list" id="rv-list" style="box-shadow:none">${days.map(row).join('')}</div>
-      <button class="btn primary block" id="rv-save">${label()}</button>
-      <button class="btn ghost block sm" data-action="closeSheet">ما أتذكر — بعدين</button>`, body => {
-      const draw = () => { $('#rv-list', body).innerHTML = days.map(row).join(''); $('#rv-save', body).textContent = label(); };
+      <button class="btn primary block" id="rv-save" disabled>${label()}</button>
+      <button class="btn ghost block sm" data-action="closeSheet">بعدين</button>`, body => {
+      const draw = () => { $('#rv-list', body).innerHTML = days.map(row).join(''); const b = $('#rv-save', body); b.textContent = label(); b.disabled = left() > 0; };
       $('#rv-list', body).addEventListener('click', e => {
         const r = e.target.closest('.rv-row'); if (!r) return;
         const d = +r.dataset.d, lim = dayLimit(d, m), v = e.target.closest('[data-v]'), st = e.target.closest('[data-n]');
-        if (v) ans[d] = v.dataset.v === '1' ? (ans[d] || (G ? lim + 1 : 1)) : 0;
+        if (v) ans[d] = v.dataset.v === 'x' ? 'x' : v.dataset.v === '1' ? (typeof ans[d] === 'number' && ans[d] > 0 ? ans[d] : (G ? lim + 1 : 1)) : 0;
         else if (st) ans[d] = clamp(ans[d] + Number(st.dataset.n), G ? lim + 1 : 1, 99);
         else return;
         buzz(6); draw();
       });
       $('#rv-save', body).onclick = () => {
-        let clean = 0;
+        if (left()) return;
+        let clean = 0, skipped = 0;
         days.forEach(d => {
           const k = planDayKey(d, m), n = ans[d];
+          if (n === 'x') { skipped++; return; } // stays «؟» until they remember
           if (!n) { clean++; state.dayLog[k] = Object.assign({}, state.dayLog[k], G ? { ok: 1 } : { used: 0 }); return; }
           state.dayLog[k] = Object.assign({}, state.dayLog[k], { used: n });
           if (G) state.taperDailyLogs[k] = Math.max(Number(state.taperDailyLogs[k]) || 0, n);
           else state.slips.push({ ts: m.st + (d - .5) * 864e5, lesson: '', pouches: n });
         });
         save(); closeSheet();
-        if (clean === days.length) { toast(clean === 1 ? 'كفو! ورقة جديدة في شجرتك' : 'كفو! ' + leavesW(clean) + ' جديدة في شجرتك', 'leaf'); buzz([15, 30, 15]); }
+        if (skipped) toast('انحفظ — واللي ما تتذكره يبقى «؟» في خريطتك', 'calendar-check');
+        else if (clean === days.length) { toast(clean === 1 ? 'كفو! ورقة جديدة في شجرتك' : 'كفو! ' + leavesW(clean) + ' جديدة في شجرتك', 'leaf'); buzz([15, 30, 15]); }
         else toast('انسجّل بصدق — ونكمّل من اليوم', 'hand-heart');
         rerender();
       };
@@ -1810,7 +1827,7 @@
   }
   /* Evening review: mood + craving + did you use */
   function openEvening() {
-    const m = metrics(), k = dateKey();
+    const m = metrics(), k = logKey(m);
     const prev = state.checkins[k] || {}, prevLog = state.dayLog[k] || {};
     const T = m.logTaper;
     const o = { mood: prev.mood, craving: prev.craving, used: T ? m.usedToday : (prevLog.used || 0), yes: T ? m.usedToday > 0 : (prevLog.used || 0) > 0 };
@@ -1848,7 +1865,7 @@
           if (after > before) state.slips.push({ ts: Date.now(), lesson: '', pouches: after - before });
           if (after < before) { // undo previously logged review slips
             let diff = before - after;
-            for (let i = state.slips.length - 1; i >= 0 && diff > 0; i--) { const s = state.slips[i]; if (dateKey(new Date(s.ts)) === k && !s.lesson && s.pouches) { const take = Math.min(diff, s.pouches); s.pouches -= take; diff -= take; } }
+            for (let i = state.slips.length - 1; i >= 0 && diff > 0; i--) { const s = state.slips[i]; if (keyAt(s.ts, m.st) === k && !s.lesson && s.pouches) { const take = Math.min(diff, s.pouches); s.pouches -= take; diff -= take; } }
           }
           state.dayLog[k] = { used: after };
         }
@@ -1892,7 +1909,10 @@
     if (r >= 3 && r <= 10) return nf(k) + ' ' + f[2];
     return nf(k) + ' ' + f[3];
   }
+  // the gradual path has a start day, not a quit day
+  const qd = () => state.quitMode === 'gradual' ? 'يوم بدايتك' : 'يوم إقلاعك';
   const daysW = n => plural(n, ['يوم واحد', 'يومين', 'أيام', 'يوماً']);
+  const pouchesW = n => plural(n, ['ظرف واحد', 'ظرفين', 'أظرف', 'ظرف']);
   const wavesW = n => n === 0 ? 'لا رغبات بعد' : plural(n, ['رغبة واحدة', 'رغبتين', 'رغبات', 'رغبة']);
   function fmtDur(h) {
     if (h < 1) return nf(Math.max(1, Math.round(h * 60))) + ' د';
@@ -1982,7 +2002,16 @@
     return Math.max(1, Math.round(daily * f));
   }
   const chapterOf = day => CHAPTERS.find(c => day >= c.from && day <= c.to) || CHAPTERS[3];
+  const chapterTitle = (c, g = state.quitMode === 'gradual') => g && c.n === 1 ? 'التخفيف' : c.title;
 
+  // gradual: nicotine-free time starts on day 28 (allowance zero), and restarts after any pouch logged since
+  function taperCleanH(now, st) {
+    const z = st + 27 * 864e5; if (now < z) return 0;
+    let last = z;
+    for (let d = 28; d <= 30 && st + (d - 1) * 864e5 < now; d++) if ((Number(state.taperDailyLogs[keyAt(st + (d - .5) * 864e5, st)]) || 0) > 0) last = Math.max(last, Math.min(now, st + d * 864e5));
+    for (const x of state.slips) if (x.ts >= z && (Number(x.pouches) || 0) > 0) last = Math.max(last, x.ts);
+    return Math.max(0, (now - last) / 36e5);
+  }
   function metrics() {
     const now = Date.now();
     const st = Date.parse(state.startDateISO) || now;
@@ -2005,13 +2034,13 @@
     const best = Math.max(H, ...state.history.map(h => h.hours || 0));
     return {
       now, st, ms, H, D, pd, gradual, day, prep, prepH: prep ? (st - now) / 36e5 : 0,
-      cleanH: gradual ? Math.max(0, (pd - 27) * 24) : H,
+      cleanH: gradual ? taperCleanH(now, st) : H,
       days: Math.floor(D), hh: Math.floor(H % 24), mm: Math.floor(ms / 6e4 % 60), ss: Math.floor(ms / 1e3 % 60),
       free, chapter: chapterOf(day),
       avoided, saved, mg: avoided * state.pouchMg, perDay: state.dailyPouches * ppp,
       goalPct: clamp(saved / Math.max(1, state.goalPrice) * 100, 0, 100),
-      allowed: gradual ? (state.taperHold && now < state.taperHold.until ? Math.max(allowance(day), state.taperHold.level) : allowance(day)) : 0,
-      logTaper: gradual && pd < 30, usedToday: Number(state.taperDailyLogs[dateKey()]) || 0,
+      allowed: gradual ? (holdOn(state.taperHold, st + (day - 1) * 864e5) ? Math.max(allowance(day), state.taperHold.level) : allowance(day)) : 0,
+      logTaper: gradual && pd < 30, usedToday: Number(state.taperDailyLogs[keyAt(now, st)]) || 0,
       won, slipped, best,
       challengesDone: Object.values(state.completedChallenges).filter(Boolean).length,
       checkinCount: Object.keys(state.checkins).length
@@ -2334,7 +2363,7 @@
   }
   const leavesW = n => plural(n, ['ورقة واحدة', 'ورقتان', 'أوراق', 'ورقة']);
   function sceneCaption(m) {
-    if (m.prep) return 'علبتك القديمة مغلقة وبذرتك جاهزة — تُفتح يوم إقلاعك';
+    if (m.prep) return 'علبتك القديمة مغلقة وبذرتك جاهزة — تُفتح ' + qd();
     if (m.free) return 'جذور شجرتك كسرت العلبة — لم تعد تحتاجها';
     const n = cleanDays(m), u = unknownDays(m).length;
     if (u) return `${n ? leavesW(n) : 'ما فيه أوراق بعد'} — ${u === 1 ? 'يوم واحد ما أكّدته' : daysW(u) + ' ما أكّدتها'}`;
@@ -2392,13 +2421,16 @@
   }
   function nextStop(m) { return NEXT_STOPS.find(s => s.h > m.H); }
 
-  const hourUnit = n => (n % 100 >= 3 && n % 100 <= 10) ? 'ساعات' : 'ساعة';
+  // big counter: a number and its noun; 2 is said as the dual word alone («يومين», not «٢ يوم»)
+  const bigUnit = (n, one, two, few, many) => n === 2 ? { big: two[0], unit: two[1] || '' } : { big: nf(n), unit: n === 1 ? one : (n % 100 >= 3 && n % 100 <= 10) ? few : many };
+  const bigHours = n => bigUnit(n, 'ساعة', ['ساعتين'], 'ساعات', 'ساعة');
+  const bigDays = n => bigUnit(n, 'يوم', ['يومين'], 'أيام', 'يوماً');
   function counterParts(m) {
     if (m.prep) {
       const cal = Math.round((new Date(m.st).setHours(0, 0, 0, 0) - new Date(m.now).setHours(0, 0, 0, 0)) / 864e5);
-      if (cal <= 0) { const h = Math.max(1, Math.floor(m.prepH)); return { lbl: 'يوم إقلاعك بعد', big: nf(h), unit: hourUnit(h) }; }
-      if (cal === 1) return { lbl: 'يوم إقلاعك', big: 'غداً', unit: '' };
-      return { lbl: 'يوم إقلاعك بعد', big: nf(cal), unit: dayUnit(cal) };
+      if (cal <= 0) return { lbl: qd() + ' بعد', ...bigHours(Math.max(1, Math.floor(m.prepH))) };
+      if (cal === 1) return { lbl: qd(), big: 'غداً', unit: '' };
+      return { lbl: qd() + ' بعد', ...bigDays(cal) };
     }
     const noun = state.useNRT ? 'أظرف' : 'نيكوتين';
     const hrs = m.gradual ? (m.free ? m.cleanH : m.H) : m.H;
@@ -2406,14 +2438,13 @@
     if (!m.gradual) {
       const full = Math.floor(m.pd), n = cleanCount(m);
       if (n < full || overOn(full + 1, m)) {
-        if (n > 0) return { lbl: 'عدّيت', big: nf(n), unit: cleanUnit(n) };
+        if (n > 0) return { lbl: 'عدّيت', ...bigUnit(n, 'يوم نظيف', ['يومين', 'نظيفين'], 'أيام نظيفة', 'يوماً نظيفاً') };
         lbl = 'من يوم إقلاعك';
       }
     }
-    if (hrs < 1) return { lbl, big: nf(Math.max(1, Math.floor(hrs * 60))), unit: 'دقيقة' };
-    if (hrs < 72) return { lbl, big: nf(Math.floor(hrs)), unit: hourUnit(Math.floor(hrs)) };
-    const dd = Math.floor(hrs / 24);
-    return { lbl, big: nf(dd), unit: dayUnit(dd) };
+    if (hrs < 1) return { lbl, ...bigUnit(Math.max(1, Math.floor(hrs * 60)), 'دقيقة', ['دقيقتين'], 'دقائق', 'دقيقة') };
+    if (hrs < 72) return { lbl, ...bigHours(Math.floor(hrs)) };
+    return { lbl, ...bigDays(Math.floor(hrs / 24)) };
   }
 
 
@@ -2472,7 +2503,7 @@
           <button class="btn sm soft-sand" data-action="taperAdd">${ic('plus', 'xs')} ظرف</button>
           <button class="icon-btn sm" data-action="taperUndo" ${m.usedToday ? '' : 'disabled'} aria-label="تراجع">${ic('rotate-ccw', 'xs')}</button>
         </div>
-        ${over ? '<p class="xs rose" style="margin:8px 0 0">تجاوزت الحصة بـ' + nf(over) + ' — عادي، سجّلها بصدق وبكرة بداية جديدة.</p>' : ''}
+        ${over ? '<p class="xs rose" style="margin:8px 0 0">' + (m.allowed ? 'زدت عن حصتك ' + pouchesW(over) : 'سجّلت ' + pouchesW(over)) + ' — عادي، سجّلها بصدق وبكرة بداية جديدة.</p>' : ''}
       </section>`;
     }
 
@@ -2497,12 +2528,12 @@
     } else {
       html += `<div class="next-task center">
         <span class="ibox" style="margin:0 auto 8px;width:48px;height:48px;border-radius:16px">${ic('circle-check', 'lg')}</span>
-        <p class="h3" style="margin:0">${m.prep ? 'جاهز ليوم إقلاعك' : 'خلّصت خطة اليوم'}</p>
+        <p class="h3" style="margin:0">${m.prep ? 'جاهز لـ' + qd() : 'خلّصت خطة اليوم'}</p>
         <p class="small muted" style="margin:4px 0 0">${m.prep ? 'تبدأ رحلتك ' + fmtDate(m.st, { weekday: 'long', hour: 'numeric', minute: '2-digit' }) : !m.free && m.day < 30 ? 'غداً: ' + planTasks(m.day + 1)[0].t : 'ارتح الحين. خطة بكرة تنتظرك.'}</p>
       </div>`;
     }
     const rest = tasks.filter(t => t !== nxt);
-    html += (nxt ? `<details class="more" ${restOpen ? 'open' : ''} id="rest-tasks"><summary>بقية خطتك — اختياري (${ar(rest.length)}) ${ic('chevron-down', 'xs')}</summary>` : '') + `<div class="tasks">` + rest.map(t => {
+    html += (nxt ? `<details class="more" ${restOpen ? 'open' : ''} id="rest-tasks"><summary>بقية خطتك (${ar(rest.length)}) ${ic('chevron-down', 'xs')}</summary>` : '') + `<div class="tasks">` + rest.map(t => {
       const dn = isTaskDone(scope, t);
       return `<button class="task" data-action="taskRow" data-id="${t.id}" aria-pressed="${dn}">
         <span class="tick-box">${dn ? ic('check', 'xs') : ''}</span>
@@ -2531,7 +2562,6 @@
   };
   const toNum = t => { const v = Number(String(t).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9]/g, '')); return Number.isFinite(v) && v > 0 ? v : null; };
   function backupDue(m) { return !m.prep && m.pd >= 3 && Date.now() - (state.lastBackup || 0) > 7 * 864e5; }
-  const dayUnit = n => n <= 2 ? 'يوم' : (n % 100 >= 3 && n % 100 <= 10) ? 'أيام' : 'يوماً';
   const afterIdx = m => clamp(Math.floor((m.pd - 30) / 7), 0, AFTER30.length - 1);
 
   /* Honest slip log + 24h recovery plan (no reset) */
@@ -2556,7 +2586,7 @@
       $('#us-plus', body).onclick = () => { n = Math.min(60, n + 1); draw(body); };
       $('#us-trig', body).addEventListener('click', e => { const b = e.target.closest('[data-trig]'); if (b) { trig = b.dataset.trig; buzz(); draw(body); } });
       $('#us-save', body).onclick = () => {
-        const ts = Date.now(), k = dateKey();
+        const ts = Date.now(), k = logKey(m);
         if (m.logTaper) state.taperDailyLogs[k] = (Number(state.taperDailyLogs[k]) || 0) + n;
         else state.slips.push({ ts, lesson: '', pouches: n, trigger: trig || 'other' });
         state.cravings.push({ id: ts, ts, trigger: trig || 'other', intensity: 3, outcome: 'slip', note: '', src: 'used' });
@@ -2657,7 +2687,7 @@
   function mapRegionHTML(it, y) {
     const c = it.c;
     const kick = it.guard ? 'بعد الثلاثين — ' + nf(AFTER30.length) + ' أسابيع' : 'الأسبوع ' + ar(c.n) + ' — الأيام ' + ar(c.from) + '–' + ar(c.to);
-    const title = it.guard ? 'خطة الحماية' : c.title;
+    const title = it.guard ? 'خطة الحماية' : chapterTitle(c);
     const desc = it.guard ? 'خطر الانتكاس يبقى قرابة ٣ أشهر، فهنا تحرس إنجازك' : c.desc;
     const end = it.st === 'done' ? `<span class="chip sage">${ic('check', 'xs')} عدّيته</span>`
       : it.st === 'locked' ? `<span class="mr-lock">${ic('lock', 'sm')}</span>` : '';
@@ -2743,7 +2773,7 @@
       html += `<section class="card">
         <p class="xs muted" style="margin:0">${cp.lbl}</p>
         <div class="j-big num">${cp.big} <small>${cp.unit}</small></div>
-        <p class="small ink2" style="margin:6px 0 0">${ic('map', 'xs')} من يوم إقلاعك تنفتح لك محطة كل يوم</p>
+        <p class="small ink2" style="margin:6px 0 0">${ic('map', 'xs')} من ${qd()} تنفتح لك محطة كل يوم</p>
       </section>`;
     } else if (m.free) {
       const aw = afterIdx(m);
@@ -2756,7 +2786,7 @@
     } else {
       html += `<section class="card">
         <div class="row between" style="align-items:flex-end">
-          <div><p class="xs muted" style="margin:0">أنت في</p><div class="j-big num"><small>اليوم</small> ${nf(m.day)} <small>من ٣٠</small></div><p class="small ink2" style="margin:6px 0 0">الأسبوع ${ar(m.chapter.n)} — ${m.chapter.title}</p></div>
+          <div><p class="xs muted" style="margin:0">أنت في</p><div class="j-big num"><small>اليوم</small> ${nf(m.day)} <small>من ٣٠</small></div><p class="small ink2" style="margin:6px 0 0">الأسبوع ${ar(m.chapter.n)} — ${chapterTitle(m.chapter, m.gradual)}</p></div>
           ${m.logTaper ? `<span class="chip sand">${ic('trending-down', 'xs')} حصة اليوم ${nf(m.allowed)}</span>` : ''}
         </div>
         <div class="bar" style="margin-top:14px"><i style="width:${Math.max(2, done / 30 * 100)}%"></i></div>
@@ -2788,6 +2818,7 @@
       ${state.useNRT ? `<p class="xs ink2" style="margin:0">${ic('pill', 'xs')} مع بدائل النيكوتين: هذا يخص توقفك عن الأظرف. اتبع جدول الصيدلي لتخفيض البدائل.</p>` : ''}
       ${m.gradual && hx <= 0 ? `<p class="xs ink2" style="margin:0">${ic('info', 'xs')} في التدرّج يبدأ هذا العدّ من يوم الصفر (اليوم ٢٨). كل ظرف تخفّضه قبلها يعني نيكوتين أقل.</p>` : ''}
       <div class="timeline">` + BODY.map((b, i) => {
+        if (state.useNRT && b.nic) return `<div class="tl-item"><div class="tl-dot">${ic(b.icon, 'sm')}</div><div style="padding-bottom:8px;border-bottom:1px solid var(--line)"><div class="row between"><span class="small bold">${b.t}</span><span class="xs muted bold">بعد ما تخلّص البديل</span></div><p class="xs ink2" style="margin:2px 0 0;line-height:1.7">${b.d}</p></div></div>`;
         const dn = hx >= b.h, nx = i === nextI && hx > 0;
         const prevH = i ? BODY[i - 1].h : 0;
         const pct = dn ? 100 : nx ? clamp((hx - prevH) / (b.h - prevH) * 100, 2, 100) : 0;
@@ -2859,6 +2890,7 @@
       <div class="row"><span class="ibox">${ic('hand-heart')}</span><h2 class="h2 grow">دعم إضافي آمن</h2></div>
       <p class="body">بدائل النيكوتين الطبية — مثل العلكة وأقراص الاستحلاب واللصقات — وأدوية الإقلاع التي يصفها الطبيب، ثبتت فاعليتها في رفع فرص الإقلاع عن التبغ. تعطي جسدك جرعة مضبوطة تتناقص تدريجياً بدل الأظرف عالية التركيز.</p>
       <div class="callout sage small" style="line-height:1.85"><b>كيف تُستخدم عادةً؟</b> كثير من الخطط تجمع بين بديل ثابت (مثل اللصقة) وبديل سريع للرغبات المفاجئة (علكة أو قرص)، لمدة ٨–١٢ أسبوعاً مع تخفيض تدريجي. <b>الصيدلي هو اللي يحدد الجرعة المناسبة لك.</b></div>
+<div class="callout sand small" style="line-height:1.85">${ic('shield-alert', 'xs')} <b>مع اللصقة أو العلكة:</b> لا تستخدم الأظرف معها. إذا حسّيت بغثيان أو دوخة أو خفقان، شيل اللصقة وكلّم الصيدلي. وإذا عندك ضغط أو مرض في القلب، استشر طبيبك قبل البدء.</div>
       <div class="callout sand small" style="line-height:1.85">${ic('info', 'xs')} في نَقَاء: استخدام البدائل الطبية ضمن خطتك <b>ما يُحسب تعثّراً</b>. فعّلها من «أنا ← تعديل خطتي»${state.useNRT ? ' — وهي مفعّلة عندك ✓' : ''}.</div>
       <div class="col" style="gap:8px">
         ${[
@@ -2912,6 +2944,29 @@
      ========================================================= */
   const BUCKETS = ['١٢ص', '٣ص', '٦ص', '٩ص', '١٢م', '٣م', '٦م', '٩م'];
   const BUCKET_LONG = ['منتصف الليل–٣ فجراً', '٣–٦ فجراً', '٦–٩ صباحاً', '٩–١٢ ظهراً', '١٢–٣ عصراً', '٣–٦ مساءً', '٦–٩ مساءً', '٩–١٢ ليلاً'];
+  // gradual: every plan day's pouches against its allowance (the line), so the drop is visible
+  function taperHistoryHTML(m) {
+    if (!m.gradual || m.prep) return '';
+    const today = Math.min(30, Math.floor(m.pd) + 1), rows = [];
+    for (let d = 1; d <= 30; d++) {
+      const k = planDayKey(d, m), lg = state.dayLog[k];
+      const used = d <= today ? Math.max(Number(state.taperDailyLogs[k]) || 0, lg ? Number(lg.used) || 0 : 0) : null;
+      rows.push({ d, used, lim: dayLimit(d, m) });
+    }
+    const top = Math.max(1, state.dailyPouches, ...rows.map(r => r.used || 0));
+    const logged = rows.filter(r => r.d < today && r.used != null);
+    const avg = a => a.length ? a.reduce((x, r) => x + r.used, 0) / a.length : null;
+    const first = avg(logged.slice(0, 3)), last = avg(logged.slice(-3));
+    const trend = logged.length >= 6 && first != null ? (last < first ? `نزلت من قرابة <b>${pouchesW(Math.round(first))}</b> باليوم إلى <b>${pouchesW(Math.round(last))}</b>.` : 'الاتجاه أهم من الكمال — كل يوم تحت حصتك يقرّبك.') : 'كل ما سجّلت أظرفك، يبان لك هنا كيف تنزل يوم بعد يوم.';
+    return `<section class="card">
+      <div class="card-head"><span class="ibox sand">${ic('trending-down')}</span><div class="grow"><h2 class="h3">أظرفك يوم بيوم</h2><p class="xs muted" style="margin:0">الخط حصتك، والعمود اللي سجّلته</p></div></div>
+      <div class="tp-bars" role="img" aria-label="أظرفك في كل يوم مقابل حصتك">
+        ${rows.map(r => `<div class="tp-col ${r.used == null ? 'future' : ''}" data-tip="اليوم ${ar(r.d)}: ${r.used == null ? 'حصتك ' + pouchesW(r.lim) : pouchesW(r.used) + ' من ' + nf(r.lim)}"><span class="tp-cap" style="bottom:${r.lim / top * 100}%"></span><div class="tp-fill ${r.used > r.lim ? 'over' : ''}" style="height:${r.used ? r.used / top * 100 : 0}%"></div></div>`).join('')}
+      </div>
+      <div class="tp-lbls"><span>يوم ١</span><span>يوم ١٤</span><span>يوم ٣٠</span></div>
+      <div class="callout small" style="margin-top:12px;line-height:1.8">${ic('lightbulb', 'xs')} ${trend}</div>
+    </section>`;
+  }
   function patternsHTML(m) {
     const cr = state.cravings;
     const total = cr.length;
@@ -2920,16 +2975,16 @@
     cr.forEach(c => { buckets[Math.floor(new Date(c.ts).getHours() / 3)]++; });
     const maxB = Math.max(...buckets);
     const peakI = maxB ? buckets.indexOf(maxB) : -1;
-    let html = '';
+    let html = taperHistoryHTML(m);
     if (!total) {
       html += `<section class="card empty"><span class="ibox">${ic('chart-column', 'lg')}</span><h2 class="h3">ما فيه رغبات مسجّلة للحين</h2>
         <p class="small muted" style="margin:6px 0 14px">بعد كل جلسة «نجدة» أو رغبة تمر عليك، سجّلها في ثواني من «نجدة». وبيطلع لك هنا متى تجيك الرغبة ووش اللي يجيبها.</p>
         <button class="btn soft" data-action="logCraving">${ic('pen-line', 'sm')} سجّل أول رغبة</button></section>`;
     } else {
       html += `<section class="card">
-        <div class="card-head"><span class="ibox">${ic('clock')}</span><div class="grow"><h2 class="h3">متى تجيك الرغبة؟</h2><p class="xs muted" style="margin:0">${nf(total)} رغبة مسجّلة${rate != null ? ' — نسبة النجاح ' + nf(rate) + '٪' : ''}</p></div></div>
+        <div class="card-head"><span class="ibox">${ic('clock')}</span><div class="grow"><h2 class="h3">متى تجيك الرغبة؟</h2><p class="xs muted" style="margin:0">${plural(total, ['رغبة وحدة مسجّلة', 'رغبتين مسجّلتين', 'رغبات مسجّلة', 'رغبة مسجّلة'])}${rate != null ? ' — نسبة النجاح ' + nf(rate) + '٪' : ''}</p></div></div>
         <div class="bars" role="img" aria-label="توزيع الرغبات على ساعات اليوم">
-          ${buckets.map((v, i) => `<div class="bar-col" data-tip="${BUCKET_LONG[i]}: ${v ? nf(v) + ' رغبة' : 'لا شيء'}">
+          ${buckets.map((v, i) => `<div class="bar-col" data-tip="${BUCKET_LONG[i]}: ${v ? plural(v, ['رغبة وحدة', 'رغبتين', 'رغبات', 'رغبة']) : 'لا شيء'}">
             <div class="bar-track">${i === peakI ? `<span class="bar-val num" style="bottom:${v / maxB * 100}%">${nf(v)}</span>` : ''}<div class="bar-fill ${i === peakI ? 'peak' : ''}" style="height:${maxB ? v / maxB * 100 : 0}%"></div></div>
             <span class="bar-lbl">${BUCKETS[i]}</span></div>`).join('')}
         </div>
@@ -2942,7 +2997,7 @@
       const tmax = top.length ? top[0][1] : 1;
       html += `<section class="card">
         <div class="card-head"><span class="ibox">${ic('target')}</span><div class="grow"><h2 class="h3">أكثر شي يجيب لك الرغبة</h2></div></div>
-        <div class="col" style="gap:12px">${top.map(([id, n]) => { const t = TRIGGERS.find(x => x.id === id) || TRIGGERS.find(x => x.id === 'other'); return `<div class="hbar" data-tip="${t.t}: ${nf(n)} رغبة"><span class="row" style="gap:6px">${ic(t.icon, 'xs')}${t.t}</span><span class="track"><i style="width:${n / tmax * 100}%"></i></span><b class="num xs">${nf(n)}</b></div>`; }).join('')}</div>
+        <div class="col" style="gap:12px">${top.map(([id, n]) => { const t = TRIGGERS.find(x => x.id === id) || TRIGGERS.find(x => x.id === 'other'); return `<div class="hbar" data-tip="${t.t}: ${plural(n, ['رغبة وحدة', 'رغبتين', 'رغبات', 'رغبة'])}"><span class="row" style="gap:6px">${ic(t.icon, 'xs')}${t.t}</span><span class="track"><i style="width:${n / tmax * 100}%"></i></span><b class="num xs">${nf(n)}</b></div>`; }).join('')}</div>
       </section>`;
     }
 
@@ -2997,7 +3052,7 @@
       html += `
       <section class="card profile-head">
           <div class="avatar">${esc(initial)}</div>
-          <div><h2 class="h2">${esc(state.name || 'صديق نَقَاء')}</h2><p class="xs muted" style="margin:0">${m.gradual ? 'التدرّج الذكي' : 'القطع الفوري'} — ${m.prep ? 'يوم إقلاعك' : 'بدأت'} ${fmtDate(m.st, { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+          <div><h2 class="h2">${esc(state.name || 'صديق نَقَاء')}</h2><p class="xs muted" style="margin:0">${m.gradual ? 'التدرّج الذكي' : 'القطع الفوري'} — ${m.prep ? qd() : 'بدأت'} ${fmtDate(m.st, { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
       </section>
 
       <section class="card">
@@ -3011,7 +3066,7 @@
         <p class="xs muted" style="margin:10px 0 0">${m.goalPct >= 100 ? 'مبارك! جمعت قيمة مكافأتك كاملة — اشترِها بفخر.' : 'توفّر ' + nf(m.perDay, 1) + ' ' + cur + ' يومياً — توصل لها تقريباً في ' + fmtDate(Math.max(m.now, m.st) + dayLeft * 864e5)}</p>
         <div class="grid-2" style="margin-top:12px;text-align:center">
           <div class="callout" style="padding:10px"><div class="h3 num">${nf(Math.floor(m.avoided))}</div><div class="xs muted">ظرف تجنّبته</div></div>
-          <div class="callout" style="padding:10px"><div class="h3 num">${nf(Math.round(m.mg))}</div><div class="xs muted">ملغ نيكوتين تجنّبته (حسب تركيز علبتك)</div></div>
+          <div class="callout" style="padding:10px"><div class="h3 num">${nf(Math.round(m.mg))}</div><div class="xs muted">${state.useNRT ? 'ملغ من نيكوتين الأظرف تجنّبته' : 'ملغ نيكوتين تجنّبته (حسب تركيز علبتك)'}</div></div>
         </div>
       </section>
 
@@ -3026,7 +3081,7 @@
 
       <p class="group-title">خطتي</p>
       <div class="list">
-        ${row('editPlan', 'sliders-horizontal', 'تعديل خطتي', 'الأسلوب، الاستهلاك، المواقف، يوم الإقلاع')}
+        ${row('editPlan', 'sliders-horizontal', 'تعديل خطتي', 'الأسلوب، الاستهلاك، المواقف، يوم البدء')}
         ${row('support', 'hand-heart', 'دعم إضافي آمن', 'بدائل النيكوتين الطبية والصيدلي')}
         ${row('share', 'share-2', 'شارك بطاقة إنجازك', 'صورة بشجرتك وأرقامك', 'sand')}
       </div>
@@ -3044,8 +3099,8 @@
       ${backupDue(metrics()) ? `<div class="callout sand small" style="line-height:1.8">${ic('download', 'xs')} <b>احفظ رحلتك:</b> المتصفح قد يمسح بياناتك إذا ما فتحت الموقع فترة. احفظ نسخة، وثبّت نَقَاء على الشاشة الرئيسية.
         <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm soft-sand grow" data-action="export">${ic('download', 'xs')} حفظ نسخة</button><button class="btn sm soft grow" data-action="install">${ic('smartphone', 'xs')} ثبّته</button></div></div>` : ''}
       <div class="list" style="box-shadow:none">
-        <div class="list-row"><span class="ibox sm">${ic('palette', 'sm')}</span><div class="grow"><div class="t">المظهر</div></div>
-          <div class="seg" style="width:176px">${[['light', 'فاتح'], ['dark', 'داكن'], ['auto', 'تلقائي']].map(([v, t]) => `<button data-action="theme" data-v="${v}" aria-pressed="${state.theme === v}" style="min-height:32px;font-size:12px">${t}</button>`).join('')}</div></div>
+        <div class="list-row"><span class="ibox sm">${ic('palette', 'sm')}</span><div class="grow" style="min-width:56px"><div class="t" style="white-space:nowrap">المظهر</div></div>
+          <div class="seg" style="flex:0 1 176px;min-width:0">${[['light', 'فاتح'], ['dark', 'داكن'], ['auto', 'تلقائي']].map(([v, t]) => `<button data-action="theme" data-v="${v}" aria-pressed="${state.theme === v}" style="min-height:32px;font-size:12px">${t}</button>`).join('')}</div></div>
         <div class="list-row"><span class="ibox sm">${ic('vibrate', 'sm')}</span><div class="grow"><div class="t">الاهتزاز اللمسي</div></div>${sw('haptics', state.haptics, 'الاهتزاز')}</div>
         <div class="list-row"><span class="ibox sm">${ic('banknote', 'sm')}</span><div class="grow"><div class="t">العملة</div></div>
           <select class="input" style="width:104px;min-height:38px" data-change="currency" aria-label="العملة">${CURRENCIES.map(c => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
@@ -3053,7 +3108,7 @@
       <p class="group-title">التذكيرات والتثبيت</p>
       <div class="list" style="box-shadow:none">
         <button class="list-row" data-action="reminders"><span class="ibox sm">${ic('bell', 'sm')}</span><div class="grow"><div class="t">تذكيرات التقويم</div><div class="s">${state.remindersSet ? 'مفعّلة ✓ — اضغط لتغيير الأوقات' : 'تذكير الصباح ومراجعة المساء'}</div></div></button>
-        <button class="list-row" data-action="install"><span class="ibox sm">${ic('smartphone', 'sm')}</span><div class="grow"><div class="t">ثبّت على الشاشة الرئيسية</div></div></button>
+        ${isStandalone() ? '' : `<button class="list-row" data-action="install"><span class="ibox sm">${ic('smartphone', 'sm')}</span><div class="grow"><div class="t">ثبّت على الشاشة الرئيسية</div></div></button>`}
         <button class="list-row" data-action="privacy"><span class="ibox sm">${ic('shield-check', 'sm')}</span><div class="grow"><div class="t">الخصوصية</div></div></button>
       </div>
       <p class="group-title">بياناتك</p>
@@ -3063,7 +3118,7 @@
       </div>
       <p class="group-title">بداية جديدة</p>
       <div class="list" style="box-shadow:none">
-        <button class="list-row" data-action="resetCounter"><span class="ibox sm rose">${ic('rotate-ccw', 'sm')}</span><div class="grow"><div class="t">إعادة ضبط العدّاد</div><div class="s">تحفظ أطول فترة ودروسك وإعداداتك</div></div></button>
+        <button class="list-row" data-action="resetCounter"><span class="ibox sm sand">${ic('rotate-ccw', 'sm')}</span><div class="grow"><div class="t">ابدأ التحدي من جديد</div><div class="s">خريطتك ترجع لليوم ١ — وأسبابك تبقى</div></div></button>
         <button class="list-row" data-action="wipe"><span class="ibox sm rose">${ic('trash-2', 'sm')}</span><div class="grow"><div class="t rose">حذف كل البيانات</div></div></button>
       </div>
       <p class="xs muted" style="margin:0;line-height:1.9">${ic('info', 'xs')} نَقَاء أداة دعم سلوكي وليس بديلاً عن الاستشارة الطبية. بياناتك تُحفظ على جهازك فقط.</p>`);
@@ -3136,8 +3191,8 @@
       <div class="row between"><span class="chip sage">اليوم ${ar(day)} — الأسبوع ${ar(ch.n)}</span>${d.ms ? `<span class="chip sand">${ic('star', 'xs')} ${d.ms}</span>` : ''}</div>
       <h2 class="h1">${d.t}</h2>
       ${!ahead && audioOK(day) ? `<div class="callout sage"><div class="callout-title sage">${ic('headphones', 'xs')} رسالة اليوم</div>${audioBlock(day)}<button class="link-btn au-read" data-action="audioRead" data-day="${day}">اقرأها</button></div>` : ''}
-      ${ahead ? `<p class="xs muted" style="margin:-6px 0 0">${ic('eye', 'xs')} نظرة مسبقة — تبدأ هذا اليوم ${m.prep ? 'بعد يوم إقلاعك' : 'بعد ' + daysW(day - m.day)}</p>` : ''}
-      <div class="callout sage"><div class="callout-title sage">${ic('activity', 'xs')} ما يحدث في جسدك</div><p class="small" style="margin:0;line-height:1.85">${d.body}</p></div>
+      ${ahead ? `<p class="xs muted" style="margin:-6px 0 0">${ic('eye', 'xs')} نظرة مسبقة — تبدأ هذا اليوم ${m.prep ? 'بعد ' + qd() : 'بعد ' + daysW(day - m.day)}</p>` : ''}
+      <div class="callout sage"><div class="callout-title sage">${ic('activity', 'xs')} ما يحدث في جسدك</div><p class="small" style="margin:0;line-height:1.85">${d.body}</p>${state.useNRT && !m.gradual && day <= 14 ? `<p class="xs ink2" style="margin:8px 0 0;line-height:1.75">${ic('pill', 'xs')} مع البديل الطبي: النيكوتين يجيك منه بجرعة مضبوطة، فأعراضك غالباً أخف من الموصوف هنا. اللي يتغيّر عندك الحين: فمك ولثتك، وعادة الظرف نفسها.</p>` : ''}</div>
       <div class="callout"><div class="callout-title">${ic('heart', 'xs')} ما قد تشعر به</div><p class="small ink2" style="margin:0;line-height:1.85">${d.feel}</p></div>
       <div class="callout sand"><div class="callout-title sand">${ic('list-checks', 'xs')} خطة هذا اليوم ${done ? '— التحدي أُنجز ✓' : ''}</div>
         <div class="col" style="gap:8px">${planTasks(day).map(t => `<div class="row small" style="align-items:flex-start;line-height:1.75">${ic(t.icon, 'xs sand')}<span><b>${t.when}:</b> ${t.t}</span></div>`).join('')}</div></div>
@@ -3295,7 +3350,7 @@
       <div class="row"><span class="ibox sand">${ic('heart')}</span><h2 class="h2 grow">تذكّر ليش بدأت</h2></div>
       ${state.reasons.length ? `<div class="list" style="box-shadow:none">${state.reasons.map(r => `<div class="list-row"><span class="ibox sm">${ic('check', 'sm')}</span><div class="t grow">${esc(r)}</div></div>`).join('')}</div>` : ''}
       ${letter ? `<div class="card flat"><div class="callout-title">${ic('mail', 'xs')} رسالة منك لك</div><p class="letter">${esc(letter)}</p></div>` : ''}
-      ${m.avoided >= 1 ? `<div class="callout sage small" style="line-height:1.9">${ic('sparkles', 'xs')} من يوم إقلاعك: جسمك نجا من <b>${nf(Math.floor(m.avoided))}</b> ظرف، ووفّرت <b>${nf(m.saved, 0)} ${esc(state.currency)}</b>.</div>` : ''}
+      ${m.avoided >= 1 ? `<div class="callout sage small" style="line-height:1.9">${ic('sparkles', 'xs')} من ${qd()}: جسمك نجا من <b>${pouchesW(Math.floor(m.avoided))}</b>، ووفّرت <b>${nf(m.saved, 0)} ${esc(state.currency)}</b>.</div>` : ''}
       ${supporterButton()}
       ${letter ? '' : `<button class="btn soft block" data-action="openLetter">${ic('pen-line', 'sm')} اكتب رسالة لنفسك تقراها هنا</button>`}
       <button class="btn block" data-action="closeSheet">${ic('wind', 'sm')} رجوع للتنفّس</button>`);
@@ -3396,7 +3451,8 @@
           <div class="feature"><span class="ibox">${ic('sprout')}</span><div><div class="h3">علبتك القديمة تُنبت شجرة</div><div class="small muted">ورقة لكل يوم بدون نيكوتين، لين تكسر جذورها العلبة في اليوم ٣٠.</div></div></div>
         </div>
         <div class="field"><label for="o-name">وش نناديك؟ (اختياري)</label><input class="input" id="o-name" maxlength="24" value="${esc(D.name)}" placeholder="اسمك" /></div>
-        <p class="xs muted" style="margin:-6px 0 0">${ic('shield-check', 'xs')} بياناتك تبقى على جوالك فقط. <button class="sage bold" style="text-decoration:underline" data-action="privacy">الخصوصية</button></p>`;
+        <p class="xs muted" style="margin:-6px 0 0">${ic('shield-check', 'xs')} بياناتك تبقى على جوالك فقط. <button class="sage bold" style="text-decoration:underline" data-action="privacy">الخصوصية</button></p>
+        <p class="xs muted" style="margin:-8px 0 0">${ic('upload', 'xs')} غيّرت جوالك؟ <button class="sage bold" style="text-decoration:underline" data-action="import">رجّع نسختك الاحتياطية</button></p>`;
       actions = next('لنرسم خطتك');
     } else if (name === 'path') {
       const dep = depScore(D), rec = dep.level === 'high' ? 'gradual' : 'cold_turkey';
@@ -3407,7 +3463,8 @@
           <span class="ibox">${ic('zap')}</span><div class="grow"><div class="h3">القطع الفوري${recChip('cold_turkey')}</div><p class="small muted" style="margin:4px 0 0;line-height:1.8">توقف كامل من يوم إقلاعك. أصعب في أول ٣ أيام، وأسرع في التخلص من النيكوتين.</p></div></button>
         <button class="path-card sandy" data-action="onbMode" data-v="gradual" aria-pressed="${D.quitMode === 'gradual'}">
           <span class="ibox sand">${ic('trending-down')}</span><div class="grow"><div class="h3">التدرّج الذكي${recChip('gradual')}</div><p class="small muted" style="margin:4px 0 0;line-height:1.8">عدد الأظرف وتركيزها ينزلون كل أسبوع: ٧٥٪ ← ٥٠٪ ← ٢٥٪ ← ١٠٪، ثم صفر من اليوم ٢٨.</p></div></button>
-        <button class="opt inline" style="justify-content:flex-start;text-align:right;line-height:1.7" data-action="onbNRT" aria-pressed="${!!D.useNRT}">${ic(D.useNRT ? 'circle-check' : 'pill', 'sm')} <span>بستخدم بدائل النيكوتين الطبية (علكة/لصقة) بإشراف الصيدلي${dep.level === 'high' ? ' — <b>موصى به لك</b>' : ''}</span></button>`;
+        <button class="opt inline" style="justify-content:flex-start;text-align:right;line-height:1.7" data-action="onbNRT" aria-pressed="${!!D.useNRT}" aria-describedby="nrt-note">${ic(D.useNRT ? 'circle-check' : 'pill', 'sm')} <span>بستخدم بدائل النيكوتين الطبية (علكة/لصقة) بإشراف الصيدلي${dep.level === 'high' ? ' — <b>موصى به لك</b>' : ''}</span></button>
+        ${D.useNRT ? `<p class="xs ink2" id="nrt-note" style="margin:-4px 0 0;line-height:1.8">${ic('info', 'xs')} البديل الطبي <b>ما يُحسب تعثّر</b>. بس لا تستخدم الأظرف معه، وإذا عندك ضغط أو مرض في القلب كلّم الصيدلي أو الطبيب قبل البدء.</p>` : ''}`;
     } else if (name === 'usage') {
       body = `<div><h2 class="h1">استخدامك الحالي</h2><p class="body">منها نحسب خطتك وتوفيرك ومدى اعتمادك.</p></div>
         <div class="field"><label>متى أول ظرف بعد ما تصحى؟</label><div class="grid-2">${TTFU.map((t, i) => `<button class="opt inline" data-action="onbTTFU" data-v="${i}" aria-pressed="${(D.ttfu ?? 1) === i}">${t}</button>`).join('')}</div></div>
@@ -3470,7 +3527,7 @@
         <div class="card col" style="gap:0;padding:6px 16px">
           ${prepDays ? `<div class="plan-row"><span class="ibox sm">${ic('calendar', 'sm')}</span><div class="grow"><div class="small bold">التحضير — ${daysW(prepDays)}</div><div class="xs muted">بدائل، شخص داعم، وخطط لمواقفك</div></div></div>` : ''}
           <div class="plan-row"><span class="ibox sm sand">${ic('flag', 'sm')}</span><div class="grow"><div class="small bold">${g ? 'بداية التدرّج' : 'يوم الإقلاع'}</div><div class="xs muted">${st > now ? fmtDate(st, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : 'بدأ — أنت في الخطة الحين'}</div></div></div>
-          ${CHAPTERS.map((c, i) => `<div class="plan-row"><span class="num xs bold muted" style="width:32px;text-align:center">أ${ar(c.n)}</span><div class="grow"><div class="small bold">${c.title}</div><div class="xs muted">${g ? WEEK_GOALS[i].g(allowance(c.from, D.dailyPouches), targetMg(c.from, D.pouchMg)) : WEEK_GOALS[i].c}</div></div></div>`).join('')}
+          ${CHAPTERS.map((c, i) => `<div class="plan-row"><span class="xs bold muted" style="white-space:nowrap">الأسبوع ${ar(c.n)}</span><div class="grow"><div class="small bold">${chapterTitle(c, g)}</div><div class="xs muted">${g ? WEEK_GOALS[i].g(allowance(c.from, D.dailyPouches), targetMg(c.from, D.pouchMg)) : WEEK_GOALS[i].c}</div></div></div>`).join('')}
         </div>
         <p class="xs muted" style="margin:0">${prepDays ? 'أول مهامك اليوم:' : 'أول مهامك:'}</p>
         <div class="col" style="gap:6px">${first.map(t => `<div class="callout row small" style="padding:10px 12px;align-items:flex-start;line-height:1.7">${ic(t.icon, 'sm sage')}<span>${t.t}</span></div>`).join('')}</div>`;
@@ -3605,13 +3662,13 @@
     ckMood: el => { checkinDraft.mood = +el.dataset.v; buzz(); RENDER.today(); },
     ckCrave: el => { checkinDraft.craving = +el.dataset.v; buzz(); RENDER.today(); },
     ckSave: () => {
-      const prev = state.checkins[dateKey()] || {};
-      state.checkins[dateKey()] = { mood: checkinDraft.mood ?? prev.mood, craving: checkinDraft.craving ?? prev.craving, ts: Date.now() };
+      const ck = logKey(), prev = state.checkins[ck] || {};
+      state.checkins[ck] = { mood: checkinDraft.mood ?? prev.mood, craving: checkinDraft.craving ?? prev.craving, ts: Date.now() };
       checkinDraft = {}; checkinEditing = false; save(); toast('سُجّل حضورك اليوم', 'calendar'); RENDER.today();
     },
     checkinEdit: () => { checkinEditing = true; checkinDraft = {}; RENDER.today(); },
-    taperAdd: () => { const k = dateKey(); state.taperDailyLogs[k] = (state.taperDailyLogs[k] || 0) + 1; save(); buzz(); RENDER.today(); },
-    taperUndo: () => { const k = dateKey(); state.taperDailyLogs[k] = Math.max(0, (state.taperDailyLogs[k] || 0) - 1); save(); RENDER.today(); },
+    taperAdd: () => { const k = logKey(); state.taperDailyLogs[k] = (state.taperDailyLogs[k] || 0) + 1; save(); buzz(); RENDER.today(); },
+    taperUndo: () => { const k = logKey(); state.taperDailyLogs[k] = Math.max(0, (state.taperDailyLogs[k] || 0) - 1); save(); RENDER.today(); },
     editGoal: () => openOnb('why'),
     editPlan: () => openOnb('usage'),
     taskGo: el => runTask(el.dataset.id, true),
@@ -3629,7 +3686,12 @@
       save(); go('today'); toast('تحوّلت إلى التدرّج الذكي — حصتك جاهزة', 'trending-down');
     },
     alertAck: () => { state.alertAck = dateKey(); save(false); rerender(); },
-    taperHold: () => { state.taperHold = { until: Date.now() + 7 * 864e5, level: metrics().allowed }; state.alertAck = dateKey(); save(); toast('ثبّتنا حصتك على ' + nf(metrics().allowed) + ' لمدة أسبوع', 'trending-down'); rerender(); },
+    taperHold: () => {
+      // keep the allowance they were struggling with (the one before today's drop) for 7 whole plan days
+      const m = metrics(), from = m.st + (m.day - 1) * 864e5, level = Math.max(allowance(m.day), allowance(Math.max(1, m.day - 1)));
+      state.taperHold = { from, until: from + 7 * 864e5, level }; state.alertAck = dateKey(); save();
+      toast('ثبّتنا حصتك على ' + nf(level) + ' لمدة أسبوع', 'trending-down'); rerender();
+    },
     onbTrig: el => { readOnbInputs(); const v = el.dataset.v, T = onb.draft.triggers; onb.draft.triggers = T.includes(v) ? T.filter(x => x !== v) : T.concat(v); buzz(); renderOnb(); },
     onbQuit: el => { readOnbInputs(); onb.draft.quitChoice = el.dataset.v; if (el.dataset.v !== 'custom') onb.draft.start = toLocalInput(quitChoiceDate(el.dataset.v)); buzz(); renderOnb(); },
     openDay: el => openDay(+el.dataset.day),
@@ -3668,22 +3730,26 @@
     import: () => $('#import-file').click(),
     resetCounter: () => {
       openSheet(`
-        <div class="row"><span class="ibox rose">${ic('rotate-ccw')}</span><div class="grow"><h2 class="h2">بداية جديدة</h2><p class="xs muted" style="margin:0">عادي. كل محاولة تقرّبك أكثر.</p></div></div>
-        <p class="body">العدّاد بيبدأ من الحين، ونحتفظ لك بأطول فترة حققتها (${fmtDur(metrics().best)})، ودروسك، وأسبابك، وخططك للمواقف.</p>
+        <div class="row"><span class="ibox sand">${ic('rotate-ccw')}</span><div class="grow"><h2 class="h2">تبدأ التحدي من أوله؟</h2><p class="xs muted" style="margin:0">عادي. كل محاولة تقرّبك أكثر.</p></div></div>
+        <div class="callout sage small" style="line-height:1.85">${ic('info', 'xs')} تعثّرت مرة أو مرتين بس؟ ما تحتاج هذا — عدّادك ما يتصفّر، كمّل خطتك من مكانك.</div>
+        <p class="body">خريطتك وخطتك ترجع لليوم ١ من الحين. محاولتك اللي فاتت (${fmtDur(metrics().H)}) تنحفظ في سجلك، وتبقى أسبابك ورسالتك وخططك للمواقف.</p>
         <textarea class="input" id="rs-lesson" rows="3" maxlength="300" placeholder="وش تعلّمت من هالمحاولة؟"></textarea>
-        <div class="grid-2"><button class="btn" data-action="closeSheet">إلغاء</button><button class="btn danger" id="rs-go">ابدأ من جديد</button></div>`, body => {
+        <div class="grid-2"><button class="btn" data-action="closeSheet">إلغاء</button><button class="btn sand" id="rs-go">ابدأ من اليوم ١</button></div>`, body => {
         $('#rs-go', body).onclick = () => {
           const m = metrics();
           state.history.push({ start: state.startDateISO, end: new Date().toISOString(), hours: m.H });
           const lesson = $('#rs-lesson', body).value.trim();
           state.slips.push({ ts: Date.now(), lesson, pouches: 0, reset: true });
           state.startDateISO = new Date().toISOString(); state.planOffset = 0; state.celebrated = 1;
+          // the new attempt starts with an empty plan: drop the old days' tasks and challenges
+          Object.keys(state.tasks).forEach(k => { if (k !== 'prep') delete state.tasks[k]; });
+          state.completedChallenges = {}; state.taperHold = null;
           save(); closeSheet(); go('today'); toast('بداية جديدة — شجرة جديدة تنزرع الحين', 'sprout');
         };
       });
     },
     wipe: () => {
-      openSheet(`<h2 class="h2">حذف كل البيانات؟</h2><p class="body">بينحذف كل شي من هالجهاز وما تقدر ترجعه. احفظ نسخة احتياطية أول إذا تبي.</p>
+      openSheet(`<h2 class="h2">حذف كل البيانات؟</h2><p class="body">بينحذف كل شي من هالجهاز وما تقدر ترجعه. احفظ نسخة احتياطية أول إذا تبي. تفعيلك يبقى، فما تحتاج الرمز مرة ثانية.</p>
         <div class="grid-2"><button class="btn" data-action="closeSheet">إلغاء</button><button class="btn danger" id="wp-go">حذف نهائي</button></div>`, body => {
         $('#wp-go', body).onclick = () => { try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(LEGACY_KEY); } catch (e) {} state = defaults(); closeSheet(); applyTheme(); openOnb(0); };
       });
@@ -3737,7 +3803,7 @@
         const fb = state.firebaseConfig;
         state = (o.v || 0) >= 2 ? normalize(o) : migrateV1(o);
         if (!state.firebaseConfig.databaseURL) state.firebaseConfig = fb;
-        save(); applyTheme(); go('today'); toast('رجعت نسختك بنجاح', 'upload');
+        save(); applyTheme(); if (state.onboarded) closeOnb(); closeSheet(); go('today'); toast('رجعت نسختك بنجاح', 'upload');
       } catch (err) { toast('الملف غير صالح', 'circle-alert'); }
       e.target.value = '';
     };
@@ -3759,6 +3825,9 @@
   const inAppBrowser = /musical_ly|Bytedance|TikTok|Instagram|Snapchat|FBAN|FBAV|Line\/|; wv\)/i.test(UA);
   const gate = { mode: 'code', skipInstall: false };
   function keyNorm(v) {
+    // a pasted order message: pick the NQ-XXXX-XXXX-XXXX out of it
+    const hit = String(v || '').match(/N\s*Q[\s\-–]*([0-9A-Z]{4})[\s\-–]*([0-9A-Z]{4})[\s\-–]*([0-9A-Z]{4})(?![0-9A-Z])/i);
+    if (hit) v = hit[1] + hit[2] + hit[3];
     v = String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
       .toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V');
     return v.length === 14 && v.startsWith('NQ') ? v.slice(2) : v;
@@ -3806,9 +3875,9 @@
         <p class="xs muted" style="margin:0;line-height:1.8;text-align:center">${ic('info', 'xs')} في الآيفون، نَقَاء اللي على شاشتك منفصل عن سفاري، عشان كذا حط الرمز بعد ما تضيفه.</p>`;
       actions = `<button class="btn ghost block" data-action="gateSkip">أكمل في المتصفح</button>`;
     } else {
-      body = hero('key-round', 'فعّل نَقَاء', 'حط رمز التفعيل اللي وصلك بعد الشراء. تحطه مرة وحدة بس.') +
+      body = hero('key-round', 'فعّل نَقَاء', 'حط رمز التفعيل اللي وصلك بعد الشراء. ولو غيّرت جوالك، نفس الرمز يشتغل.') +
         `<div class="field"><label for="gate-code">رمز التفعيل</label>
-          <input class="input gate-code" id="gate-code" dir="ltr" maxlength="24" placeholder="NQ-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" /></div>
+          <input class="input gate-code" id="gate-code" dir="ltr" maxlength="160" placeholder="NQ-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" /></div>
         <p class="small gate-err" id="gate-err" role="alert"></p>
         <p class="xs muted" style="margin:0;line-height:1.8;text-align:center">${ic('mail', 'xs')} تلقى الرمز في رسالة طلبك من المتجر.</p>`;
       actions = `<button class="btn primary block" data-action="gateSubmit">فعّل</button>`;

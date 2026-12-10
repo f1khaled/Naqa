@@ -1,4 +1,4 @@
-// Daily voice message: shown in "today" only on the cold path without NRT, plays, completes its task, replays from the day sheet.
+// Daily voice message: shown in "today" on the cold path (NRT users too, with a note), not gradual; plays, completes its task, replays from the day sheet.
 const { chromium, devices } = require('playwright');
 // a 2-second 440 Hz wav, served in place of a real recording
 function toneWav(sec = 2, rate = 8000) {
@@ -50,7 +50,14 @@ function toneWav(sec = 2, rate = 8000) {
   await user('gradual', false);
   ok('gradual path gets no message', !(await nextIsAudio()));
   await user('cold_turkey', true);
-  ok('NRT users get no message', !(await nextIsAudio()));
+  ok('NRT users get it, with a note', await nextIsAudio() && (await p.textContent('.next-task')).includes('بديل طبي'));
+
+  // the silent clip played inside the tap must not count as hearing it (slow network)
+  await user('cold_turkey', false);
+  await p.unroute('**/media/audio/**');
+  await p.route('**/media/audio/**', async r => { await new Promise(f => setTimeout(f, 2500)); r.fulfill({ status: 200, contentType: 'audio/wav', body: toneWav() }); });
+  await p.click('.next-task .au-btn'); await p.waitForTimeout(1200);
+  ok('still loading is not "heard"', await p.evaluate(() => !(state.tasks['4'] && state.tasks['4'].audio)));
 
   console.log(R.join('\n')); console.log(errs.join('\n') || 'NO ERRORS');
   if (errs.length || R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;

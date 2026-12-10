@@ -79,7 +79,11 @@ const fs = require('fs');
   ok('days without the app stay unconfirmed', honestA.unk > 0, JSON.stringify(honestA));
   await tab('journey');
   await p.click('[data-action="reviewDays"]'); await p.waitForTimeout(400); await shot('06a-review');
-  await p.click('.rv-row >> nth=0 >> [data-v="1"]'); await p.click('#rv-save'); await p.waitForTimeout(400);
+  ok('review starts with nothing chosen', await p.isDisabled('#rv-save'));
+  await p.click('.rv-row >> nth=0 >> [data-v="1"]');
+  const nRows = await p.locator('.rv-row').count();
+  for (let i = 1; i < nRows; i++) await p.click(`.rv-row >> nth=${i} >> [data-v="0"]`);
+  await p.click('#rv-save'); await p.waitForTimeout(400);
   const honestB = await p.evaluate(() => { const m = metrics(); const st = Array.from({ length: 12 }, (_, i) => dayStatus(i + 1, m)); return { unk: unknownDays(m).length, clean: cleanDays(m), slip: st.filter(x => x === 'slip').length }; });
   ok('review confirms the days, a slip stays honest', honestB.unk === 0 && honestB.slip >= 1 && honestB.clean === 12 - honestB.slip, JSON.stringify(honestB));
   ok('upgrade trusts days before it', await p.evaluate(() => {
