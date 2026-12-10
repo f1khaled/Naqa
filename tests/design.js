@@ -1,4 +1,4 @@
-// Design review round (v23): what five designers found, kept fixed. Re-renders do not replay the entrance,
+// Design review round (v23-v24): what five designers found, kept fixed. Re-renders do not replay the entrance,
 // the big number never starts at zero, a sheet follows the finger, focus stays inside a sheet, the slip
 // after «نجدة» takes the one logging path, and Today shows its action without scrolling.
 const { chromium, devices } = require('playwright');
@@ -97,6 +97,32 @@ const URL = process.env.NAQA_URL || 'http://localhost:8765/index.html';
   const dur = await p.evaluate(() => { const st = document.getElementById('br-orb'); st.style.setProperty('--dur', '4s'); return getComputedStyle(document.querySelector('.ss-disc')).transitionDuration; });
   ok('reduce motion keeps the breathing pace', dur === '4s', dur);
   await p.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // 10. no request leaves the app (fonts are local; no font service)
+  const ext = [];
+  p.on('request', r => { if (!r.url().startsWith('http://localhost')) ext.push(r.url()); });
+  await p.reload(); await p.waitForTimeout(900);
+  ok('no request to any outside server', ext.length === 0, JSON.stringify(ext.slice(0, 3)));
+
+  // 11. the «شجرتي» card is story-sized
+  const card = await p.evaluate(async () => {
+    const orig = HTMLCanvasElement.prototype.toBlob; let size = null;
+    HTMLCanvasElement.prototype.toBlob = function (cb, t) { size = [this.width, this.height]; return orig.call(this, cb, t); };
+    const keepA = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {};
+    await shareCard();
+    HTMLCanvasElement.prototype.toBlob = orig; HTMLAnchorElement.prototype.click = keepA;
+    return size;
+  });
+  ok('the share card is 1080×1920', card && card[0] === 1080 && card[1] === 1920, JSON.stringify(card));
+
+  // 12. «ابدأ» stays still to tap, and its circle carries into the session
+  await p.evaluate(() => go('sos')); await p.waitForTimeout(500);
+  await p.click('.sos-orb'); await p.waitForTimeout(60);
+  const flip = await p.evaluate(() => ({ open: !document.getElementById('session').hidden, moving: getComputedStyle(document.getElementById('br-orb')).transform !== 'none' }));
+  await p.waitForTimeout(800);
+  const settled = await p.evaluate(() => getComputedStyle(document.getElementById('br-orb')).transform === 'none');
+  ok('the start circle becomes the session disc', flip.open && flip.moving && settled, JSON.stringify({ flip, settled }));
+  await p.evaluate(() => closeSession());
 
   R.forEach(r => console.log(r));
   if (errs.length) { console.log(errs.join('\n')); }
