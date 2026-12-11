@@ -3948,11 +3948,11 @@
     } else if (name === 'quit') {
       const g = D.quitMode === 'gradual';
       const opt = (v, t, d, rec) => `<button class="path-card ${rec ? '' : ''}" style="padding:12px 14px" data-action="onbQuit" data-v="${v}" aria-pressed="${D.quitChoice === v}"><div class="grow"><div class="h3">${t}${rec ? ' <span class="chip sage" style="margin-inline-start:6px">موصى به</span>' : ''}</div><p class="xs muted" style="margin:2px 0 0">${d}</p></div></button>`;
-      body = `<div><h2 class="h1">${g ? 'متى تبدأ خطة التدرّج؟' : 'متى يوم إقلاعك؟'}</h2><p class="body">يوم محدد مع تحضير بسيط يرفع فرصك.</p></div>
+      body = `<div><h2 class="h1">${g ? 'متى تبدأ خطة التدرّج؟' : 'متى يوم إقلاعك؟'}</h2><p class="body">${g ? 'أفضل بداية هي اليوم. وتقدر تختار موعد تتجهّز له.' : 'أفضل وقت تبدأ فيه هو الحين. وتقدر تختار يوم تتجهّز له.'}</p></div>
         <div class="col" style="gap:8px">
-          ${opt('d3', 'بعد ٣ أيام', '٣ أيام تحضير مريحة: بدائل، دعم، وخطط لمواقفك', true)}
+          ${opt('now', 'الآن', g ? 'أبدأ حصتي المخفّضة من الحين' : 'توقفت تو، أو بوقف من الحين', true)}
           ${opt('d1', 'غداً', 'يوم تحضير واحد')}
-          ${opt('now', 'الآن', g ? 'أبدأ حصتي المخفّضة من الحين' : 'توقفت تو، أو بوقف من الحين')}
+          ${opt('d3', 'بعد ٣ أيام', '٣ أيام تحضير مريحة: بدائل، دعم، وخطط لمواقفك')}
           ${opt('custom', g ? 'اختر موعد ثاني' : 'توقفت من قبل / موعد ثاني', 'حدد التاريخ والساعة بنفسك')}
         </div>
         <div class="field" ${D.quitChoice === 'custom' ? '' : 'hidden'}><label for="o-start">${g ? 'موعد البدء' : 'موعد آخر ظرف'}</label><input class="input" id="o-start" type="datetime-local" value="${D.start}" /></div>
