@@ -932,6 +932,10 @@
     .bird { animation: birdFly 30s linear infinite; }
     @keyframes birdFly { from { transform: translate(-30px, 0); } 50% { transform: translate(180px, -10px); } to { transform: translate(400px, 4px); } }
     .wing { transform-box: fill-box; transform-origin: center; animation: flap .55s ease-in-out infinite alternate; }
+    .bfly { animation: bfly 17s ease-in-out infinite; }
+    @keyframes bfly { 0%, 100% { transform: translate(0, 0); } 22% { transform: translate(-16px, -18px); } 48% { transform: translate(-34px, -6px); } 74% { transform: translate(-12px, 9px); } }
+    .bw { transform-box: fill-box; transform-origin: center; animation: bw .22s ease-in-out infinite alternate; }
+    @keyframes bw { to { transform: scaleX(.3); } }
     @keyframes flap { to { transform: scaleY(-.5); } }
     @keyframes sway { 0%, 100% { transform: rotate(-.9deg); } 50% { transform: rotate(.9deg); } }
     .cloud { animation: drift 38s ease-in-out infinite alternate; }
@@ -1031,7 +1035,7 @@
     @keyframes launchIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 
     @media (prefers-reduced-motion: reduce) {
-      .sway, .cloud, .sun-glow, .celebrate .cel-scene svg, .lgrow, .bird, .wing { animation: none !important; }
+      .sway, .cloud, .sun-glow, .celebrate .cel-scene svg, .lgrow, .bird, .wing, .bfly, .bw { animation: none !important; }
       .meteor, .glint, .leaf-pop { display: none !important; }
       .celebrate .cel-body > * { animation-delay: 0s !important; }
     }
@@ -2310,41 +2314,21 @@
   let TREE = null;
   function buildTree() {
     const r = rng(7301);
-    const WIN = [[0, 1.5], [1.5, 4], [4, 9], [9, 16], [16, 24]];
-    const br = [];
-    (function grow(x, y, a, len, w, d) {
-      a = clamp(a, -Math.PI + .3, -.3);
-      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
-      const bend = (r() - .5) * len * .35;
-      const cx = (x + x2) / 2 + Math.cos(a + Math.PI / 2) * bend, cy = (y + y2) / 2 + Math.sin(a + Math.PI / 2) * bend;
-      const [s, e] = WIN[d], span = e - s;
-      const st = d ? s + r() * span * .35 : 0;
-      const en = d ? Math.min(e, st + span * .65) : WIN[0][1];
-      br.push({ x, y, x2, y2, cx, cy, w, d, st, en });
-      if (d < 4) {
-        const n = d === 0 ? 3 : (r() < .35 ? 3 : 2);
-        for (let i = 0; i < n; i++) {
-          const spread = n === 3 ? (i - 1) * .8 : (i === 0 ? -.56 : .56);
-          grow(x2, y2, a + spread + (r() - .5) * .25, len * (.74 + r() * .08), w * .64, d + 1);
-        }
+    // the crown is made of leafy tufts, one for each clean day: centre first, so it fills outward.
+    // 30 for the challenge, then 40 more that thicken and widen it during the guard weeks
+    const tuft = [];
+    const put = (n, rx, ry, cy, off, r0) => {
+      for (let i = 0; i < n; i++) {
+        const q = Math.sqrt(r0 + (1 - r0) * (i + .5) / n), a = i * 2.39996 + off;
+        tuft.push({ x: 180 + Math.cos(a) * rx * q + (r() - .5) * 4, y: cy + Math.sin(a) * ry * q + (r() - .5) * 4, r: 10.5 + r() * 3.2, j: r() });
       }
-    })(180, 176, -Math.PI / 2, 36, 8, 0);
-    const pt = (b, t) => ({ x: (1 - t) * (1 - t) * b.x + 2 * (1 - t) * t * b.cx + t * t * b.x2, y: (1 - t) * (1 - t) * b.y + 2 * (1 - t) * t * b.cy + t * t * b.y2 });
-    const spots = [];
-    br.forEach(b => {
-      const ts = b.d === 0 ? [.5, .72, .9] : [.55, 1];
-      ts.forEach(t => { const p = pt(b, t); spots.push({ x: p.x + (r() - .5) * 4, y: p.y + (r() - .5) * 4, rot: (r() * 140 - 70) | 0, avail: b.st + (b.en - b.st) * t, k: r(), tip: t === 1 && b.d >= 2 }); });
-    });
-    spots.sort((a, b) => a.avail - b.avail || a.k - b.k);
-    const used = new Set(), leaf = [];
-    for (let k = 1; k <= 70; k++) {
-      let idx = spots.findIndex((s, i) => !used.has(i) && s.avail <= k);
-      if (idx < 0) idx = spots.findIndex((s, i) => !used.has(i));
-      if (idx < 0) break;
-      used.add(idx); leaf[k] = spots[idx];
-    }
+    };
+    put(30, 44, 31, 96, 0, 0);
+    put(40, 56, 39, 93, 1.3, .45);
+    // limbs from the fork into the crown: end x, end y, width, the day it starts to grow
+    const limbs = [[180, 94, 4.6, -20], [152, 108, 4.6, 0], [209, 104, 4.6, 1], [146, 115, 3.2, 6], [214, 112, 3.2, 8], [197, 86, 2.8, 11], [160, 88, 2.8, 13]];
     const stars = Array.from({ length: 28 }, () => ({ x: r() * 360, y: r() * 120, r: .4 + r() * 1.1, d: (r() * 3).toFixed(2) }));
-    TREE = { br, leaf, stars };
+    TREE = { tuft, limbs, stars };
   }
   function lerpHex(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
@@ -2487,15 +2471,18 @@
     const sky = skyAt(hour), dl = sky.dl, st = !!opts.static;
     const mix = (night, day) => lerpHex(night, day, dl);
     const D = m.prep ? 0 : Math.min(m.pd, 30);
-    const potStroke = mix('#8FA3B5', '#3B4F59');
-    const mixL = (night, day) => lerpHex(night, day, .45 + .55 * dl);
+    const potStroke = mix('#7B8FA2', '#5B717D');
     const P = (x, y) => x.toFixed(1) + ',' + y.toFixed(1);
-    // a filled, tapered quadratic stroke: trunks, branches and roots
+    const f1 = v => (+v).toFixed(1), f2 = v => (+v).toFixed(2);
+    // a filled, tapered quadratic stroke: limbs and roots
     const taper = (x0, y0, cx, cy, x1, y1, w0, w1) => {
       const nrm = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
       const a = nrm(x0, y0, cx, cy), b = nrm(cx, cy, x1, y1), c = nrm(x0, y0, x1, y1), h0 = w0 / 2, h1 = w1 / 2, hm = (w0 + w1) / 4;
       return `M${P(x0 + a[0] * h0, y0 + a[1] * h0)} Q${P(cx + c[0] * hm, cy + c[1] * hm)} ${P(x1 + b[0] * h1, y1 + b[1] * h1)} A${h1.toFixed(2)},${h1.toFixed(2)} 0 0 0 ${P(x1 - b[0] * h1, y1 - b[1] * h1)} Q${P(cx - c[0] * hm, cy - c[1] * hm)} ${P(x0 - a[0] * h0, y0 - a[1] * h0)}Z`;
     };
+    // where the light comes from: the sun by day (right in the morning, left in the evening), the moon at night
+    const sunT = clamp((hour - 6) / 13, 0, 1), sx = 230 - sunT * 190, sy = 205 - Math.sin(Math.PI * sunT) * 150;
+    const lx = dl > .3 ? clamp((sx - 170) / 50, -1, 1) : -1;
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" preserveAspectRatio="${opts.align || 'xMidYMid'} slice" role="img" aria-label="علبتك القديمة تُنبت شجرة: ورقة لكل يوم بلا نيكوتين">
       <defs>
         <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky.top}"/><stop offset="1" stop-color="${sky.bot}"/></linearGradient>
@@ -2503,54 +2490,87 @@
         <linearGradient id="hillF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix('#2A4560', '#A8D2BF')}"/><stop offset="1" stop-color="${mix('#1E3348', '#86BCA4')}"/></linearGradient>
         <linearGradient id="hillM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix('#20384C', '#7DBA99')}"/><stop offset="1" stop-color="${mix('#172B3B', '#5FA383')}"/></linearGradient>
         <linearGradient id="hillN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix('#183142', '#5FA585')}"/><stop offset="1" stop-color="${mix('#10222E', '#3F8466')}"/></linearGradient>
-        <linearGradient id="potG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${mix('#3A4B5C', '#FFFDF8')}"/><stop offset=".6" stop-color="${mix('#2C3A48', '#EFE8DC')}"/><stop offset="1" stop-color="${mix('#222E3A', '#D6CDBF')}"/></linearGradient>
+        <linearGradient id="potG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${mix('#26313C', '#AEB9C2')}"/><stop offset=".13" stop-color="${mix('#4B5C6C', '#FFFFFF')}"/><stop offset=".34" stop-color="${mix('#394857', '#E9EEF1')}"/><stop offset=".72" stop-color="${mix('#2D3A47', '#CDD5DB')}"/><stop offset=".87" stop-color="${mix('#3A4958', '#E6EBEE')}"/><stop offset="1" stop-color="${mix('#1F2932', '#9EAAB4')}"/></linearGradient>
+        <linearGradient id="rimG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${mix('#3A4856', '#C6CFD6')}"/><stop offset=".3" stop-color="${mix('#6A7C8C', '#FFFFFF')}"/><stop offset=".75" stop-color="${mix('#435363', '#DCE3E8')}"/><stop offset="1" stop-color="${mix('#2C3843', '#AFBAC3')}"/></linearGradient>
+        <linearGradient id="lidG" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="${mix('#55687A', '#FFFFFF')}"/><stop offset="1" stop-color="${mix('#2E3B48', '#C8D1D8')}"/></linearGradient>
         <radialGradient id="soilG" cx=".5" cy=".4"><stop offset="0" stop-color="#7A5A42"/><stop offset="1" stop-color="#4E3828"/></radialGradient>
-        <linearGradient id="leafA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mixL('#1C8F72', '#3FD3A8')}"/><stop offset="1" stop-color="${mixL('#0A5544', '#0E8566')}"/></linearGradient>
-        <linearGradient id="leafB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mixL('#5DBA9C', '#9BEBCF')}"/><stop offset="1" stop-color="${mixL('#1E7A60', '#34AE8A')}"/></linearGradient>
         <radialGradient id="fruitG" cx=".35" cy=".3"><stop offset="0" stop-color="#FFE29A"/><stop offset=".55" stop-color="#FFB547"/><stop offset="1" stop-color="#E9822A"/></radialGradient>
         <linearGradient id="metG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
-        <radialGradient id="auraG"><stop offset="0" stop-color="#5FE0B8" stop-opacity=".28"/><stop offset="1" stop-color="#5FE0B8" stop-opacity="0"/></radialGradient>
+        <linearGradient id="mistG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".55" stop-color="#FFFFFF" stop-opacity=".6"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
       </defs>
       <rect width="360" height="240" fill="url(#skyG)"/>`;
-    // stars + moon at night
+    // stars + moon (with its craters) at night
     if (dl < .45) {
       const so = (1 - dl / .45) * .9;
       s += `<g opacity="${so.toFixed(2)}" fill="#E8EEFA">` + TREE.stars.map(t => `<circle class="${st ? '' : 'twinkle'}" style="animation-delay:${t.d}s" cx="${t.x.toFixed(1)}" cy="${t.y.toFixed(1)}" r="${t.r.toFixed(2)}"/>`).join('') + '</g>';
-      s += `<g opacity="${so.toFixed(2)}"><circle cx="66" cy="56" r="26" fill="url(#sunG)" opacity=".5"/><circle cx="66" cy="56" r="11" fill="#F3F0E6"/><circle cx="71" cy="52" r="10" fill="${sky.top}"/></g>`;
+      s += `<g opacity="${so.toFixed(2)}"><circle cx="66" cy="56" r="26" fill="url(#sunG)" opacity=".5"/><circle cx="66" cy="56" r="11" fill="#F3F0E6"/><g fill="#D6D0C0"><circle cx="59.5" cy="59" r="1.7"/><circle cx="63.5" cy="64.2" r="1.1"/><circle cx="57.6" cy="52.6" r="1"/></g><circle cx="71" cy="52" r="10" fill="${sky.top}"/></g>`;
     }
     // sun travels from right (morning) to left (evening)
     if (dl > 0) {
-      const t = clamp((hour - 6) / 13, 0, 1), sx = 230 - t * 190, sy = 205 - Math.sin(Math.PI * t) * 150;
-      const sc = lerpHex('#FFB46B', '#FFF1C9', clamp(Math.sin(Math.PI * t) * 1.6, 0, 1));
+      const sc = lerpHex('#FFB46B', '#FFF1C9', clamp(Math.sin(Math.PI * sunT) * 1.6, 0, 1));
       s += `<g opacity="${clamp(dl * 1.3, 0, 1).toFixed(2)}"><circle class="${st ? '' : 'sun-glow'}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="62" fill="url(#sunG)"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="14" fill="${sc}"/></g>`;
     }
-    // clouds
-    const cloud = (x, y, k, o) => `<g class="${st ? '' : 'cloud'}" style="animation-delay:-${(x / 9).toFixed(1)}s" opacity="${o}" fill="${mix(lerpHex(sky.top, '#FFFFFF', .18), '#FFFFFF')}"><ellipse cx="${x}" cy="${y}" rx="${22 * k}" ry="${8 * k}"/><ellipse cx="${x - 12 * k}" cy="${y + 2 * k}" rx="${12 * k}" ry="${7 * k}"/><ellipse cx="${x + 10 * k}" cy="${y - 4 * k}" rx="${13 * k}" ry="${9 * k}"/></g>`;
-    const co = (.42 + dl * .28).toFixed(2);
-    s += cloud(118, 56, 1, co) + cloud(40, 96, .75, (co * .8).toFixed(2)) + cloud(206, 120, .6, (co * .7).toFixed(2));
-    // layered hills
-    s += `<path d="M0,178 Q70,150 150,170 T300,160 T360,166 V240 H0Z" fill="url(#hillF)"/>
-      <path d="M0,196 Q80,174 170,190 T360,186 V240 H0Z" fill="url(#hillM)"/>
-      <path d="M0,214 Q90,200 180,207 T360,204 V240 H0Z" fill="url(#hillN)"/>`;
-    // grass
+    // clouds: puffy, lit on top, shaded underneath
+    const cTop = mix(lerpHex(sky.top, '#FFFFFF', .22), '#FFFFFF'), cSh = mix(lerpHex(sky.top, '#FFFFFF', .1), lerpHex(sky.bot, '#FFFFFF', .45));
+    const cloud = (x, y, k, o) => `<g class="${st ? '' : 'cloud'}" style="animation-delay:-${(x / 9).toFixed(1)}s" opacity="${o}"><g transform="translate(${x} ${y}) scale(${k})">
+      <path d="M-27,5 C-31,5 -31,-3 -24,-3 C-24,-11 -14,-13 -10,-8 C-8,-17 8,-18 11,-8 C15,-12 24,-9 22,-2 C29,-2 30,5 24,5Z" fill="${cSh}"/>
+      <path d="M-25,2 C-28,1 -27,-4 -22,-4 C-22,-11 -13,-12 -10,-7 C-8,-15 7,-16 10,-7 C14,-10 22,-8 20,-2 C25,-2 25,2 21,2 Q0,-2 -25,2Z" fill="${cTop}"/></g></g>`;
+    const co = (.5 + dl * .3).toFixed(2);
+    s += cloud(118, 56, 1, co) + cloud(40, 96, .75, (co * .8).toFixed(2)) + cloud(212, 122, .55, (co * .7).toFixed(2));
+    // far hill, with a grove of small trees on it
+    s += `<path d="M0,178 Q70,150 150,170 T300,160 T360,166 V240 H0Z" fill="url(#hillF)"/>`;
+    const grove = mix('#1F3850', '#7DB49A'), groveL = mix('#29475F', '#98CBB1');
+    s += `<g>${[[14, 173, .9], [27, 169.5, 1.15], [41, 166.5, .8], [53, 164.5, 1], [230, 177, .75], [242, 177.5, .95]].map(([x, y, k]) => `<rect x="${f1(x - .6 * k)}" y="${f1(y - 5 * k)}" width="${f1(1.2 * k)}" height="${f1(6 * k)}" fill="${grove}"/><circle cx="${x}" cy="${f1(y - 9 * k)}" r="${f1(6 * k)}" fill="${grove}"/><circle cx="${f1(x - 2 * k)}" cy="${f1(y - 11 * k)}" r="${f1(3 * k)}" fill="${groveL}"/>`).join('')}</g>`;
+    // morning mist settles between the hills
+    if (dl > .2 && hour >= 5 && hour < 9.5) s += `<rect x="0" y="160" width="360" height="42" fill="url(#mistG)" opacity="${f2(clamp((9.5 - hour) / 2.5, 0, 1) * .8)}"/>`;
+    s += `<path d="M0,196 Q80,174 170,190 T360,186 V240 H0Z" fill="url(#hillM)"/>`;
+    // tiny flowers dotted over the middle hill by day
+    if (dl > .3) s += `<g opacity="${f2((dl - .3) * .9)}">${[[22, 195, 0], [46, 191, 1], [70, 188, 0], [92, 188.5, 2], [118, 190, 1], [232, 199, 0], [255, 199.5, 2], [276, 198, 1], [300, 195.5, 0]].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r=".95" fill="${['#FFFFFF', '#FFE08A', '#FFC2D1'][c]}"/>`).join('')}</g>`;
+    s += `<path d="M0,214 Q90,200 180,207 T360,204 V240 H0Z" fill="url(#hillN)"/>`;
+    // bushes at the edges, lit on the side facing the light
+    const bush = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><circle cx="-7" cy="-3" r="7" fill="${mix('#122635', '#3A7A5C')}"/><circle cx="6" cy="-4" r="8" fill="${mix('#122635', '#3A7A5C')}"/><circle cx="0" cy="-8" r="8" fill="${mix('#18303F', '#4C9370')}"/><circle cx="${f1(lx * 3)}" cy="-11" r="4" fill="${mix('#1F3B4A', '#67AE87')}"/></g>`;
+    s += bush(16, 214, 1.1) + bush(344, 217, .8);
+    // grass: filled blades in small tufts
     const blade = (x, y, h, l) => `<path d="M${P(x - 1.3, y)} Q${P(x - .9 + l * .35, y - h * .55)} ${P(x + l, y - h)} Q${P(x + 1 + l * .25, y - h * .5)} ${P(x + 1.3, y)}Z"/>`;
-    s += `<g fill="${mix('#2A5A4A', '#3A8F68')}" opacity=".92">${[[118, 211], [126, 213], [236, 210], [244, 212], [96, 214], [266, 213], [300, 215], [62, 216]].map(([x, y], i) => blade(x - 2, y, 8 + (i % 3), -4) + blade(x, y, 11 - (i % 2) * 2, 1) + blade(x + 2, y, 7, 5)).join('')}</g>`;
+    const tuftG = (x, y, i) => blade(x - 2, y, 8 + (i % 3), -4) + blade(x, y, 11 - (i % 2) * 2, 1) + blade(x + 2, y, 7, 5);
+    s += `<g fill="${mix('#24503F', '#3A8F68')}" opacity=".92">${[[126, 213], [236, 210], [244, 212], [266, 213], [300, 215], [62, 220], [40, 222], [322, 224], [190, 228]].map(([x, y], i) => tuftG(x, y, i)).join('')}</g>`;
+    s += `<g fill="${mix('#2C6050', '#4FA77B')}" opacity=".85">${[[96, 226], [210, 222], [282, 226], [150, 230]].map(([x, y], i) => blade(x, y, 6 + i % 2 * 2, i % 2 ? 3 : -3)).join('')}</g>`;
     if (m.free) {
       const wk = AFTER30.filter((a, w) => state.completedChallenges['w' + w]).length;
-      [[104, 216], [258, 218], [84, 220], [280, 216], [122, 224], [242, 223], [66, 222], [300, 221], [140, 226]].slice(0, wk).forEach(([x, y], i) => {
+      [[104, 230], [258, 218], [84, 226], [280, 216], [122, 226], [242, 223], [66, 222], [300, 221], [140, 228]].slice(0, wk).forEach(([x, y], i) => {
         const pc = ['#FFB3A7', '#FFD27A', '#C9B6FF'][i % 3];
         s += `<g><path d="M${x},${y + 6} q1,-4 0,-6" stroke="${mix('#2A5A4A', '#3A8F68')}" stroke-width="1" fill="none"/>${[0, 72, 144, 216, 288].map(a => `<circle cx="${(x + Math.cos(a * Math.PI / 180) * 2.4).toFixed(1)}" cy="${(y + Math.sin(a * Math.PI / 180) * 2.4).toFixed(1)}" r="1.9" fill="${pc}"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.4" fill="#FFE9A8"/></g>`;
       });
     }
-    // pot (the old tin), shadow first
+    // the tin and its tree, with the lid lying on the grass beside it
     s += opts.hero ? '<g transform="translate(-22 0)">' : '<g>';
-    s += `<ellipse cx="182" cy="208" rx="${m.free ? 64 : 54}" ry="6" fill="#000" opacity="${(.12 + dl * .08).toFixed(2)}"/>`;
-    const potHi = (.15 + dl * .35).toFixed(2);
-    const lid = c => `<g transform="translate(252 192) rotate(-16)"${c ? ' opacity=".75"' : ''}><ellipse rx="12" ry="25" fill="${c || 'url(#potG)'}" stroke="${potStroke}" stroke-width="1.6"/><ellipse rx="7" ry="16" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".45"/></g>`;
+    s += `<ellipse cx="182" cy="207" rx="${m.free ? 64 : 54}" ry="6.5" fill="#000" opacity="${(.13 + dl * .09).toFixed(2)}"/>`;
+    const potHi = .25 + dl * .45;
+    // pebbles
+    const peb = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${mix('#3A4652', '#A9A49A')}"/><ellipse cx="${f1(x - rx * .25)}" cy="${f1(y - ry * .35)}" rx="${f1(rx * .5)}" ry="${f1(ry * .4)}" fill="${mix('#55626E', '#D9D5CC')}"/>`;
+    s += peb(234, 209, 3.6, 2.2) + peb(241.5, 211, 2.2, 1.5) + peb(160, 215, 2.6, 1.6) + peb(56, 221, 2.4, 1.5) + peb(292, 220, 3, 1.8);
+    const lidFlat = grey => {
+      const top = grey ? mix('#4D555C', '#A3AAB0') : 'url(#lidG)', side = grey ? mix('#394046', '#858D94') : 'url(#potG)';
+      return `<g transform="translate(98 212)"><ellipse cx="2" cy="7" rx="49" ry="6.5" fill="#000" opacity="${(.14 + dl * .1).toFixed(2)}"/>
+        <path d="M-45,0 L-45,4.4 A45,8 0 0 0 45,4.4 L45,0Z" fill="${side}" stroke="${potStroke}" stroke-width="1.2" stroke-linejoin="round"/>
+        <ellipse rx="45" ry="8" fill="${top}" stroke="${potStroke}" stroke-width="1.2"/>
+        <ellipse rx="38.5" ry="6.5" fill="none" stroke="${potStroke}" stroke-width=".9" opacity=".4"/>
+        <ellipse cy="-.3" rx="27" ry="4.3" fill="#FFFFFF" opacity="${f2(grey ? .05 : .1 + dl * .18)}"/>
+        <path d="M-31,-5.2 A38.5,6.5 0 0 1 14,-6.3" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="${f2(grey ? potHi * .35 : potHi)}"/>
+        ${grey ? `<g fill="${mix('#24503F', '#3A8F68')}">${blade(-30, 9, 9, -2) + blade(-27, 9, 6, 3) + blade(22, 9, 8, 2) + blade(26, 9, 5, -3)}</g>` : ''}</g>`;
+    };
     // a shard that, in the day-30 celebration, starts in place and falls open
     const shard = (tf, inv, org, inner) => `<g transform="${tf}">${opts.brk ? `<g class="shard" style="--from:${inv};transform-origin:${org}">` : '<g>'}${inner}</g></g>`;
+    const tinBody = `<path d="M134,176 L137,202 A43,8 0 0 0 223,202 L226,176" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.4" stroke-linejoin="round"/>`;
+    const tinShine = `<path d="M136.7,197.5 A43.3,7.8 0 0 0 223.3,197.5" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".45"/>
+      <path d="M137,199.6 A43,7.8 0 0 0 223,199.6" fill="none" stroke="#FFFFFF" stroke-width=".9" opacity="${f2(potHi * .55)}"/>
+      <path d="M141.5,183 L143.6,199" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="${f2(potHi)}"/>
+      <path d="M148.5,184 L149.9,200.5" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round" opacity="${f2(potHi * .6)}"/>
+      <path d="M215.5,184 L214.3,200.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="${f2(potHi * .4)}"/>`;
+    const soilTop = `<ellipse cx="180" cy="176.4" rx="44.6" ry="7.9" fill="url(#soilG)"/><path d="M135.4,176.4 A44.6,7.9 0 0 1 224.6,176.4 A44.6,4.6 0 0 0 135.4,176.4Z" fill="#000" opacity=".28"/><g fill="#8A6A50" opacity=".8"><circle cx="160" cy="179" r=".9"/><circle cx="199" cy="180.5" r="1.1"/><circle cx="171" cy="181.5" r=".7"/><circle cx="208" cy="177" r=".8"/></g>`;
+    const rim = `<ellipse cx="180" cy="176" rx="46.4" ry="9.2" fill="none" stroke="url(#rimG)" stroke-width="3.2"/><ellipse cx="180" cy="176" rx="48" ry="10.8" fill="none" stroke="${potStroke}" stroke-width="1"/><ellipse cx="180" cy="176" rx="44.8" ry="7.6" fill="none" stroke="${potStroke}" stroke-width=".8" opacity=".6"/>`;
     if (m.free) {
-      s += lid(mix('#5E656C', '#8A8F94'));
+      s += lidFlat(true);
       // roots: thick and tapered, reaching out over the ground
       const roots = [[163, 203, 140, 213, 110, 214, 6, 1.2], [197, 203, 222, 213, 252, 213, 6, 1.2], [179, 206, 184, 216, 172, 224, 4.5, 1], [148, 199, 130, 205, 116, 203, 3.4, .9], [212, 199, 230, 205, 244, 202, 3.4, .9], [170, 206, 160, 216, 146, 222, 3, .8]];
       s += `<g fill="${mix('#4A3626', '#6B4E3A')}">` + roots.map(([x0, y0, cx, cy, x1, y1, w0, w1], i) => `<path${opts.brk ? ` class="root" style="transform-origin:${x0}px ${y0}px;animation-delay:${(1.15 + i * .08).toFixed(2)}s"` : ''} d="${taper(x0, y0, cx, cy, x1, y1, w0, w1)}"/>`).join('') + '</g>';
@@ -2559,94 +2579,108 @@
         <ellipse cx="180" cy="176" rx="45" ry="8.5" fill="url(#soilG)"/>
         <g stroke="${mix('#7E5F45', '#A07C5C')}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".9"><path d="M172,186 q-6,7 -22,10 M187,187 q5,8 20,9 M178,190 q2,7 -3,14 M160,196 q-6,3 -14,2 M200,197 q6,2 13,0 M165,201 q8,3 22,1"/></g>`;
       const shL = 'M134,176 L137,202 Q146,207 156,208.6 L160,199 L154,190 L159,182.5 Q146,182 134,176Z', shR = 'M226,176 L223,202 Q214,207 204,208.6 L200,199 L206,190 L201,182.5 Q214,182 226,176Z';
-      const face = d => `<path d="${d}" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6" stroke-linejoin="round"/>`;
-      s += shard('translate(-10 1) rotate(-16 137 206)', 'rotate(16deg) translate(10px,-1px)', '137px 206px', face(shL) + `<path d="M140,182 L142,198" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="${potHi}"/>`);
-      s += shard('translate(10 1) rotate(16 223 206)', 'rotate(-16deg) translate(-10px,-1px)', '223px 206px', face(shR));
+      const face = d => `<path d="${d}" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      s += shard('translate(-10 1) rotate(-16 137 206)', 'rotate(16deg) translate(10px,-1px)', '137px 206px', face(shL) + `<path d="M141.5,183 L143.6,199" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="${f2(potHi)}"/><path d="M134,176 Q146,182 159,182.5" fill="none" stroke="url(#rimG)" stroke-width="3"/>`);
+      s += shard('translate(10 1) rotate(16 223 206)', 'rotate(-16deg) translate(-10px,-1px)', '223px 206px', face(shR) + `<path d="M226,176 Q214,182 201,182.5" fill="none" stroke="url(#rimG)" stroke-width="3"/>`);
       s += shard('translate(272 214)', 'translate(-92px,-22px) rotate(40deg)', '0px 0px', `<path d="M-7,-1 L3,-5 L8,0 L5,3 L-5,3Z" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.3" stroke-linejoin="round"/>`);
       // day-30 celebration: the whole, cracked tin stands for a moment, then gives way to the shards
-      if (opts.brk) s += `<g class="can-whole"><path d="M134,176 L137,202 A43,8 0 0 0 223,202 L226,176" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6" stroke-linejoin="round"/>
-        <path d="M140,182 L142,198" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="${potHi}"/>
-        <ellipse cx="180" cy="176" rx="46" ry="9" fill="url(#soilG)" stroke="${potStroke}" stroke-width="1.6"/>
+      if (opts.brk) s += `<g class="can-whole">${tinBody}${tinShine}${soilTop}${rim}
         <path class="ck" d="M150,183 L154,189 L150.5,194 L155,200 L152,206 M154,189 L160,192.5 L163,199 M208,183 L204.5,190 L209,196 L205.5,203 M209,196 L215,199.5 M185,185 L187.5,191 L184,197" stroke="${potStroke}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
     } else {
-      if (!m.prep) s += lid('');
-      s += `<path d="M134,176 L137,202 A43,8 0 0 0 223,202 L226,176" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M135.4,186 A44.6,8.4 0 0 0 224.6,186" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".35"/>
-      <path d="M140,182 L142,198" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="${potHi}"/>`;
+      if (!m.prep) s += lidFlat(false);
+      s += tinBody + tinShine;
     }
     if (m.prep) {
-      s += `<path d="M132,176 L132,170 A48,9.5 0 0 1 228,170 L228,176 A48,9.5 0 0 1 132,176Z" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6"/>
-        <ellipse cx="180" cy="170" rx="48" ry="9.5" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6"/>
-        <ellipse cx="180" cy="170" rx="30" ry="5.5" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".45"/>
+      // still closed: the lid sits on the tin, a seed waiting on top
+      s += `<path d="M131.5,176 L131.5,170 A48.5,9.6 0 0 1 228.5,170 L228.5,176 A48.5,9.6 0 0 1 131.5,176Z" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.4"/>
+        <ellipse cx="180" cy="170" rx="48.5" ry="9.6" fill="url(#lidG)" stroke="${potStroke}" stroke-width="1.4"/>
+        <ellipse cx="180" cy="170" rx="41.5" ry="7.8" fill="none" stroke="${potStroke}" stroke-width=".9" opacity=".4"/>
+        <path d="M146,164.4 A41.5,7.8 0 0 1 194,162.3" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="${f2(potHi)}"/>
         <circle class="${st ? '' : 'bud'}" cx="180" cy="162" r="12" fill="#FFB547" opacity=".3"/>
         <ellipse cx="180" cy="162" rx="5" ry="3.8" fill="url(#fruitG)"/>`;
     } else if (!m.free) {
-      s += `<ellipse cx="180" cy="176" rx="46" ry="9" fill="url(#soilG)" stroke="${potStroke}" stroke-width="1.6"/>`;
+      s += soilTop + rim;
       // cracks: zigzags that lengthen and branch as the days pass, each with a lit edge
       const cracks = [[10, 7, 'M150,183 L154,189 L150.5,194 L155,200 L152,206'], [14, 6, 'M154,189 L160,192.5 L163,199'], [18, 7, 'M208,183 L204.5,190 L209,196 L205.5,203'], [21, 5, 'M209,196 L215,199.5'], [24, 5, 'M185,185 L187.5,191 L184,197']];
       cracks.forEach(([from, span, d]) => {
         const c = clamp((m.pd - from + 1) / span, 0, 1); if (c <= 0) return;
         const dash = `pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - c).toFixed(3)}"`;
-        s += `<path d="${d}" ${dash} transform="translate(.9 .4)" stroke="#FFFFFF" stroke-width=".8" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="${(.18 + dl * .3).toFixed(2)}"/><path d="${d}" ${dash} stroke="${potStroke}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+        s += `<path d="${d}" ${dash} transform="translate(.9 .4)" stroke="#FFFFFF" stroke-width=".8" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="${(.25 + dl * .35).toFixed(2)}"/><path d="${d}" ${dash} stroke="${potStroke}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
       });
     }
     if (!m.prep) {
-      const b0 = TREE.br[0];
-      const f0 = Math.max(.28, clamp(D / Math.max(.01, b0.en), 0, 1));
-      const tip = { x: (1 - f0) * (1 - f0) * b0.x + 2 * (1 - f0) * f0 * b0.cx + f0 * f0 * b0.x2, y: (1 - f0) * (1 - f0) * b0.y + 2 * (1 - f0) * f0 * b0.cy + f0 * f0 * b0.y2 };
       const count = Math.min(30, m.day) + (m.free ? Math.min(40, Math.floor(m.pd - 30)) : 0);
       const pos = [];
       for (let k = 1; k <= count; k++) {
         if (k <= 30 && (m.free || k < m.day) && dayStatus(k, m) !== 'done') continue;
-        let L = TREE.leaf[k]; if (!L) continue;
-        if (L.avail > D + .25) L = { x: tip.x + (k % 2 ? -8 : 8), y: tip.y + 2 - Math.floor((k - 1) / 2) * 6, rot: k % 2 ? -50 : 50 };
-        pos.push([k, L]);
+        const T = TREE.tuft[k - 1]; if (T) pos.push([k, T]);
       }
-      // leaves new since the last look grow in (Today only); the first look ever just records them
+      // tufts new since the last look grow in (Today only); the first look ever just records them
       let fresh = new Set();
       if (opts.hero && !st) {
         const ks = pos.map(([k]) => k);
         if (Array.isArray(state.leafSeen)) fresh = new Set(ks.filter(k => !state.leafSeen.includes(k)));
         if (fresh.size || !Array.isArray(state.leafSeen) || state.leafSeen.length !== ks.length) { state.leafSeen = ks; save(false); }
       }
-      s += `<g class="${st ? '' : 'sway'}">`;
-      if (pos.length > 6) {
-        const cx = pos.reduce((a, [, L]) => a + L.x, 0) / pos.length, cy = pos.reduce((a, [, L]) => a + L.y, 0) / pos.length;
-        s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(26 + pos.length * 1.6).toFixed(1)}" fill="url(#auraG)"/>`;
-      }
-      // branches: filled and tapered (thick at the base, fine at the tips), lit on one side
-      const g = 0.5 + 0.5 * Math.min(1, D / 10), buds = [];
-      let bark = '', lit = '';
-      TREE.br.forEach((b, i) => {
-        let f = clamp((D - b.st) / Math.max(.01, b.en - b.st), 0, 1);
-        if (i === 0) f = Math.max(.28, f);
-        if (f <= 0) return;
-        const ax = b.x + (b.cx - b.x) * f, ay = b.y + (b.cy - b.y) * f;
-        const ex = ax + (b.cx + (b.x2 - b.cx) * f - ax) * f, ey = ay + (b.cy + (b.y2 - b.cy) * f - ay) * f;
-        const w0 = Math.max(1.3, b.w * g) * (i === 0 ? 1.25 : 1), w1 = Math.max(.9, b.w * .64 * g);
-        bark += `<path d="${taper(b.x, b.y, ax, ay, ex, ey, w0, w1)}"/>`;
-        if (w0 > 2.4) lit += `<path d="M${P(b.x - w0 * .22, b.y)} Q${P(ax - w0 * .2, ay)} ${P(ex - w1 * .2, ey)}" stroke-width="${(w0 * .26).toFixed(2)}"/>`;
-        if ((f < 1 && b.d >= 1) || (f >= 1 && b.d === 4)) buds.push([ex, ey]);
+      const freshL = [...fresh];
+      // the whole tree grows from a sapling to its full size by day 22, and a little more in the guard weeks
+      const sc = m.free ? 1 + .07 * clamp((m.pd - 30) / 40, 0, 1) : .5 + .5 * Math.min(1, D / 22);
+      s += `<g class="${st ? '' : 'sway'}"><g transform="translate(180 178) scale(${sc.toFixed(3)}) translate(-180 -178)">`;
+      const bk = mix('#3B2A20', '#6E4B34'), bkD = mix('#2A1D16', '#4E3424'), bkL = mix('#5C4636', '#A57B57');
+      // limbs reach into the crown as the days pass, then the trunk over their joints
+      let limbs = '', lit = '';
+      TREE.limbs.forEach(([x1, y1, w, from], i) => {
+        const f = m.free ? 1 : clamp((D - from + 1.5) / 9, 0, 1); if (f <= 0) return;
+        const x0 = 180 + (x1 - 180) * .06, y0 = 140, ex = x0 + (x1 - x0) * f, ey = y0 + (y1 - y0) * f;
+        const cx = (x0 + ex) / 2 - (ey - y0) * .12 * (i % 2 ? -1 : 1), cy = (y0 + ey) / 2 + 3;
+        limbs += `<path d="${taper(x0, y0, cx, cy, ex, ey, w, Math.max(1.1, w * .32))}"/>`;
+        lit += `<path d="M${P(x0 + lx * w * .2, y0)} Q${P(cx + lx * w * .18, cy - w * .2)} ${P(ex, ey)}" stroke-width="${f2(w * .28)}"/>`;
       });
-      s += `<g fill="${mix('#3E2C22', '#6B4A36')}">${bark}</g><g stroke="${mix('#6E5442', '#A47C5E')}" fill="none" stroke-linecap="round" opacity=".7">${lit}</g>`;
-      s += `<g fill="${mixL('#5FB89A', '#9BEBCF')}">${buds.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9"/>`).join('')}</g>`;
-      pos.forEach(([k, L]) => {
-        const bud = !m.free && k === m.day, sc = bud ? .95 : 1.3, gi = [...fresh].indexOf(k), dly = (.7 + gi * .35).toFixed(2);
-        const leaf = `<g class="${bud && !st ? 'bud' : ''}"><path d="M0,-7.5 C5.2,-4.5 5.2,4 0,8 C-5.2,4 -5.2,-4.5 0,-7.5Z" fill="url(#leaf${k % 2 ? 'A' : 'B'})"/><path d="M0,-6 L0,6.5" stroke="#FFFFFF" stroke-width=".7" opacity=".35"/></g>`;
-        s += `<g transform="translate(${L.x.toFixed(1)} ${L.y.toFixed(1)}) rotate(${L.rot + 90}) scale(${sc})">${gi < 0 ? leaf : `<g class="lgrow" style="animation-delay:${dly}s">${leaf}</g>`}</g>`;
-        if (gi >= 0) s += `<circle class="glint" style="animation-delay:${(+dly + .35).toFixed(2)}s" cx="${L.x.toFixed(1)}" cy="${L.y.toFixed(1)}" r="9" fill="none" stroke="#C8FFEE" stroke-width="1.2"/>`;
-        if (k <= 30 && state.completedChallenges[k]) s += `<g transform="translate(${(L.x + 4).toFixed(1)} ${(L.y + 3).toFixed(1)})"><g class="${!st && k === justFruit ? 'fruit-pop' : ''}"><path d="M0,0 q1.4,2.4 .4,4.6" stroke="${mix('#5A4535', '#6B4A36')}" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx=".4" cy="8.2" r="3.8" fill="url(#fruitG)"/><circle cx="-.8" cy="6.9" r="1" fill="#FFF7DD" opacity=".9"/></g></g>`;
+      s += `<g fill="${bk}">${limbs}</g><g stroke="${bkL}" fill="none" stroke-linecap="round" opacity=".55">${lit}</g>`;
+      s += `<path d="M164,180.5 C170.5,179.5 173.6,175.5 174.3,168 C175.2,158 175.9,148 176.4,138 Q178,131 180,128 Q182,131 183.6,138 C184.1,148 184.8,158 185.7,168 C186.4,175.5 189.5,179.5 196,180.5 Q180,184 164,180.5Z" fill="${bk}"/>
+        <path d="M${P(180 + lx * 3.2, 177)} C${P(180 + lx * 3.6, 166)} ${P(180 + lx * 2.6, 152)} ${P(180 + lx * 2, 138)}" stroke="${bkL}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
+        <g stroke="${bkD}" stroke-width=".9" fill="none" stroke-linecap="round" opacity=".55"><path d="M178.2,176 C177.6,166 178.6,153 178.1,142 M182.4,173 C182.9,164 182,154 182.6,146 M173,179 q3,-2 4.6,-6 M187,179 q-3,-2 -4.4,-6"/><ellipse cx="181.2" cy="158" rx="1.1" ry="1.9"/></g>`;
+      // the crown: one tuft for each clean day, drawn back to front, shaded below and lit toward the light
+      const C = { d: mix('#0F3C34', '#217A58'), m: mix('#175848', '#2E9A6E'), l: mix('#22735F', '#4FBA85'), s: mix('#3E9A85', '#A9EBC4') };
+      const yTop = 50, yBot = 136;
+      const tuftSVG = (T, small) => {
+        const R = T.r * (small ? .55 : 1), sh = clamp((T.y - yTop) / (yBot - yTop), 0, 1);
+        const md = lerpHex(C.m, C.d, sh * .45), lt = lerpHex(C.l, C.m, sh * .55);
+        const lob = [[-.46, .14, .7], [.45, .17, .68], [.02, -.27, .8]];
+        const c = (x, y, q, f) => `<circle cx="${f1(x * R)}" cy="${f1(y * R)}" r="${f1(q * R)}" fill="${f}"/>`;
+        const leafy = a => { const rad = a * Math.PI / 180, x = Math.cos(rad) * R * .92, y = Math.sin(rad) * R * .82 - R * .1; return `<path transform="translate(${f1(x)} ${f1(y)}) rotate(${(a + 90).toFixed(0)}) scale(${f2(R / 12)})" d="M0,1.5 C2.6,-.6 2.4,-4.6 0,-7 C-2.4,-4.6 -2.6,-.6 0,1.5Z" fill="${md}"/>`; };
+        const a0 = -150 + T.j * 40;
+        // small leaves catch the light on the lit side of each tuft
+        const lf = (x, y, a, k, f) => `<path transform="translate(${f1(x * R)} ${f1(y * R)}) rotate(${a}) scale(${f2(R / 12 * k)})" d="M0,1.5 C2.4,-.6 2.2,-4.4 0,-6.6 C-2.2,-4.4 -2.4,-.6 0,1.5Z" fill="${f}"/>`;
+        return lob.map(([x, y, q]) => c(x + .05, y + .2, q, C.d)).join('') + leafy(a0) + leafy(a0 + 62) + leafy(a0 + 118 + T.j * 20)
+          + lob.map(([x, y, q]) => c(x, y, q, md)).join('')
+          + c(lx * .3, -.38, .3, lt) + c(lx * .02 - .04, -.46, .24, lt) + c(lx * .5, -.16, .2, lt)
+          + lf(lx * .32, -.56, (lx * 30 + T.j * 40 - 20).toFixed(0), 1, C.s) + lf(lx * .62, -.3, (lx * 70).toFixed(0), .8, lt) + lf(-.1, -.1, (T.j * 90 - 45).toFixed(0), .75, lt)
+          + c(-lx * .4, .16, .07, C.s);
+      };
+      const order = pos.slice().sort((a, b) => b[1].y - a[1].y);
+      order.forEach(([k, T]) => {
+        const bud = !m.free && k === m.day, gi = freshL.indexOf(k), dly = (.7 + gi * .35).toFixed(2);
+        const body = `<g class="${bud && !st ? 'bud' : ''}">${tuftSVG(T, bud)}</g>`;
+        s += `<g transform="translate(${f1(T.x)} ${f1(T.y)})">${gi < 0 ? body : `<g class="lgrow" style="animation-delay:${dly}s">${body}</g>`}</g>`;
+        if (gi >= 0) s += `<circle class="glint" style="animation-delay:${(+dly + .35).toFixed(2)}s" cx="${f1(T.x)}" cy="${f1(T.y)}" r="${f1(T.r * 1.1)}" fill="none" stroke="#C8FFEE" stroke-width="1.2"/>`;
+      });
+      // fruit hangs below the tuft of each challenge done; a flower opens on each milestone's tuft
+      pos.forEach(([k, T]) => {
+        if (k <= 30 && state.completedChallenges[k]) s += `<g transform="translate(${f1(T.x + T.r * .3)} ${f1(T.y + T.r * .45)})"><g class="${!st && k === justFruit ? 'fruit-pop' : ''}"><path d="M0,0 q1.4,2.4 .4,4.6" stroke="${bkD}" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx=".4" cy="8.2" r="3.9" fill="url(#fruitG)"/><circle cx="-.9" cy="6.9" r="1.1" fill="#FFF7DD" opacity=".9"/></g></g>`;
       });
       DAYS.filter(d => d.ms && d.day < m.day + (m.free ? 1 : 0)).forEach(d => {
-        const L = TREE.leaf[d.day + 40] || TREE.leaf[d.day]; if (!L || L.avail > D + .25) return;
-        const x = L.x, y = L.y - 3;
-        s += `<g>${[0, 72, 144, 216, 288].map(a => `<ellipse cx="${(x + Math.cos(a * Math.PI / 180) * 3.4).toFixed(1)}" cy="${(y + Math.sin(a * Math.PI / 180) * 3.4).toFixed(1)}" rx="2.9" ry="2.3" transform="rotate(${a} ${(x + Math.cos(a * Math.PI / 180) * 3.4).toFixed(1)} ${(y + Math.sin(a * Math.PI / 180) * 3.4).toFixed(1)})" fill="#FFB3A7"/>`).join('')}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="#FFD27A"/></g>`;
+        const T = TREE.tuft[d.day - 1]; if (!T) return;
+        const x = T.x - lx * T.r * .35, y = T.y - T.r * .4;
+        s += `<g>${[0, 72, 144, 216, 288].map(a => { const px = (x + Math.cos(a * Math.PI / 180) * 3.2).toFixed(1), py = (y + Math.sin(a * Math.PI / 180) * 3.2).toFixed(1); return `<ellipse cx="${px}" cy="${py}" rx="2.8" ry="2.2" transform="rotate(${a} ${px} ${py})" fill="#FFB3A7"/>`; }).join('')}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="#FFD27A"/></g>`;
       });
-      s += '</g>';
+      s += '</g></g>';
     }
     s += '</g>';
     if (!st && dl < .3) s += `<g class="meteor" style="animation-delay:${(4 + (now.getMinutes() % 7)).toFixed(0)}s"><path d="M0,0 L-34,-12" stroke="url(#metG)" stroke-width="1.6" stroke-linecap="round"/><circle r="1.4" fill="#FFFFFF"/></g>`;
     if (!st && dl >= .3 && hour >= 5 && hour < 10.5) s += `<g fill="none" stroke="${mix('#22313B', '#2E3E48')}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` + [[0, 78, 1.6], [-18, 69, 1.3], [-34, 85, 1.1]].map(([dx, y, k], i) => `<g class="bird" style="animation-delay:-${(i * .9).toFixed(1)}s"><g transform="translate(${dx} ${y}) scale(${k})"><path class="wing" style="animation-delay:-${(i * .17).toFixed(2)}s" d="M-6,0 Q-3,-3.5 0,0 Q3,-3.5 6,0"/></g></g>`).join('') + '</g>';
+    // a butterfly drifts around the tree in the afternoon
+    if (!st && !m.prep && dl >= .6 && hour >= 10.5 && hour < 17.5) s += `<g transform="translate(${opts.hero ? 204 : 226} 136)"><g class="bfly"><g class="bw"><path d="M0,0 C-3,-6 -8,-5 -6.5,-1 C-8,2.5 -3,4 0,0Z M0,0 C3,-6 8,-5 6.5,-1 C8,2.5 3,4 0,0Z" fill="#FFC56B"/><path d="M0,-2.4 L0,2.4" stroke="#5A4535" stroke-width="1" stroke-linecap="round"/></g></g></g>`;
     if (dl < .35 && !st) s += '<g fill="#FFE9A8">' + [[110, 150], [252, 140], [150, 110], [220, 120], [80, 175], [285, 168]].map(([x, y], i) => `<circle class="firefly" style="animation-delay:${i * .9}s" cx="${x}" cy="${y}" r="1.5"/>`).join('') + '</g>';
     s += '</svg>';
     if (opts.idp) s = s.replace(/id="([A-Za-z]+)"/g, `id="${opts.idp}$1"`).replace(/url\(#/g, `url(#${opts.idp}`);
