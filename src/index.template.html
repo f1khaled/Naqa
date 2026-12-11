@@ -4262,7 +4262,18 @@
   }
   gatePass().then(ok => ok ? startApp() : showGate());
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+      // a home-screen app can stay open for days: look for an update whenever it comes back
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {}));
+    // a new version took over: reload into it, but never in the middle of something
+    let hadCtl = !!navigator.serviceWorker.controller, reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtl) { hadCtl = true; return; }
+      const busy = () => !$('#session').hidden || !$('#onb').hidden || !$('#sheet-layer').hidden || !!$('.celebrate') || !!(AUD.el && !AUD.el.paused);
+      const tryReload = () => { if (reloading) return true; if (document.visibilityState === 'visible' && busy()) return false; reloading = true; location.reload(); return true; };
+      if (!tryReload()) { const iv = setInterval(() => { if (tryReload()) clearInterval(iv); }, 2000); }
+    });
   }
   </script>
 </body>
