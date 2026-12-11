@@ -1898,6 +1898,7 @@
   }
   function markSeen() {
     const k = dateKey(), now = Date.now(), r = state.seen[k];
+    if (!state.firstUse) state.firstUse = Math.min(now, ...Object.values(state.seen).map(x => x[0]));
     if (r && now - r[1] < 15 * 6e4) return;
     if (r) r[1] = now; else state.seen[k] = [now, now];
     const keys = Object.keys(state.seen).sort();
@@ -1937,15 +1938,43 @@
   }
 
   /* Coming back after a gap: one quick sheet about the days we don't know (last 7 at most) */
+  // days that ended before the person first opened the app: they set their start date in the past
+  function preUseDays(m) {
+    const u = state.firstUse || Math.min(Date.now(), ...Object.values(state.seen).map(x => x[0]));
+    return unknownDays(m).filter(d => m.st + d * 864e5 <= u + 6e4);
+  }
   function missedDayCheck() {
     const m = metrics();
-    if (!state.onboarded || m.prep || (m.free && m.pd > 37) || !$('#sheet-layer').hidden || !$('#onb').hidden || !$('#session').hidden) return;
+    if (!state.onboarded || m.prep || !$('#sheet-layer').hidden || !$('#onb').hidden || !$('#session').hidden) return;
     const k0 = dateKey();
     if (state.askedMissed === k0) return;
+    const pre = preUseDays(m);
+    if (pre.length) { state.askedMissed = k0; save(); openBeforeReview(pre); return; }
+    if (m.free && m.pd > 37) return;
     const days = unknownDays(m).slice(-7);
     if (!days.length) return;
     state.askedMissed = k0; save();
     openDayReview(days);
+  }
+
+  // one honest question for all of those days (they told us when they quit); or answer each one
+  function openBeforeReview(days) {
+    const m = metrics(), G = m.gradual, a = days[0], b = days[days.length - 1];
+    const span = days.length === 1 ? 'اليوم ' + ar(a) : 'الأيام من ' + ar(a) + ' إلى ' + ar(b);
+    openSheet(`
+      <div class="row"><span class="ibox">${ic('calendar-check')}</span><div class="grow"><h2 class="h2">قبل ما تبدأ مع نَقَاء</h2><p class="xs muted" style="margin:0">حطّيت بدايتك ${fmtDate(m.st, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>
+      <p class="small">${span} كانت قبل ما تفتح التطبيق. ${G ? 'التزمت فيها بحصتك؟' : 'كانت كلها بدون أظرف؟'}</p>
+      <button class="btn primary block" id="pre-yes">${G ? 'إيه، التزمت فيها كلها' : 'إيه، كلها نظيفة'}</button>
+      <button class="btn block" id="pre-pick">لا، أبي أحدّد كل يوم</button>
+      <button class="btn ghost block sm" data-action="closeSheet">بعدين</button>`, body => {
+      $('#pre-yes', body).onclick = () => {
+        state.trustBefore = Math.max(state.trustBefore || 0, m.st + b * 864e5);
+        save(); closeSheet();
+        toast(days.length === 1 ? 'كفو! ورقة جديدة في شجرتك' : 'كفو! ' + leavesW(days.length) + ' جديدة في شجرتك', 'leaf'); buzz([15, 30, 15]);
+        rerender();
+      };
+      $('#pre-pick', body).onclick = () => { closeSheet(); setTimeout(() => openDayReview(days), 420); };
+    });
   }
 
   function openDayReview(days) {
@@ -2107,7 +2136,7 @@
 
   function defaults() {
     return {
-      v: 5, seen: {}, trustBefore: 0, mapDay: 0, heroSeen: null, leafSeen: null, onboarded: false, name: '', supporter: { name: '', phone: '' }, legendSeen: false,
+      v: 5, seen: {}, firstUse: 0, trustBefore: 0, mapDay: 0, heroSeen: null, leafSeen: null, onboarded: false, name: '', supporter: { name: '', phone: '' }, legendSeen: false,
       quitMode: 'cold_turkey', startDateISO: new Date().toISOString(),
       dailyPouches: 10, pouchMg: 10, canPrice: 25, pouchesPerCan: 20, currency: 'ر.س',
       goalName: 'سماعة رأس عازلة للضوضاء', goalPrice: 1200,
@@ -2670,7 +2699,7 @@
         if (k <= 30 && state.completedChallenges[k]) s += `<g transform="translate(${f1(T.x + T.r * .3)} ${f1(T.y + T.r * .45)})"><g class="${!st && k === justFruit ? 'fruit-pop' : ''}"><path d="M0,0 q1.4,2.4 .4,4.6" stroke="${bkD}" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx=".4" cy="8.2" r="3.9" fill="url(#fruitG)"/><circle cx="-.9" cy="6.9" r="1.1" fill="#FFF7DD" opacity=".9"/></g></g>`;
       });
       DAYS.filter(d => d.ms && d.day < m.day + (m.free ? 1 : 0)).forEach(d => {
-        const T = TREE.tuft[d.day - 1]; if (!T) return;
+        const T = TREE.tuft[d.day - 1]; if (!T || !pos.some(([k]) => k === d.day)) return;
         const x = T.x - lx * T.r * .35, y = T.y - T.r * .4;
         s += `<g>${[0, 72, 144, 216, 288].map(a => { const px = (x + Math.cos(a * Math.PI / 180) * 3.2).toFixed(1), py = (y + Math.sin(a * Math.PI / 180) * 3.2).toFixed(1); return `<ellipse cx="${px}" cy="${py}" rx="2.8" ry="2.2" transform="rotate(${a} ${px} ${py})" fill="#FFB3A7"/>`; }).join('')}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="#FFD27A"/></g>`;
       });
@@ -3975,6 +4004,8 @@
     save(); closeOnb(); go('today');
     if (first) setTimeout(() => { const p = $('.card.plan'); if (p && p.getBoundingClientRect().bottom > innerHeight - 90) p.scrollIntoView({ behavior: reduceMotion() ? 'instant' : 'smooth', block: 'center' }); }, 450);
     toast(first ? 'خطتك جاهزة. ابدأ بالمهمة الأولى' : 'انحفظت خطتك', first ? 'list-checks' : 'circle-check');
+    // a start date in the past: ask right away about the days before they opened the app
+    if (startISO && Date.parse(startISO) < Date.now() - 864e5 && (first || startChanged)) { markSeen(); state.askedMissed = ''; setTimeout(missedDayCheck, 1200); }
   }
 
   /* =========================================================
@@ -4075,7 +4106,7 @@
     meSeg: el => { meSeg = el.dataset.v; RENDER.me(); },
     support: () => openSupport(),
     mapDay: el => { const m = metrics(), d = +el.dataset.day; if (el.dataset.st === 'locked') mapLocked(el, (d - 1) * 24 - m.pd * 24 + m.prepH); else if (el.dataset.st === 'unknown') openDayReview([d]); else openDay(d); },
-    reviewDays: () => { const u = unknownDays(metrics()); if (u.length) openDayReview(u); },
+    reviewDays: () => { const m = metrics(), pre = preUseDays(m), u = unknownDays(m); if (pre.length) openBeforeReview(pre); else if (u.length) openDayReview(u); },
     mapWeek: el => { const m = metrics(), w = +el.dataset.w; if (el.dataset.st === 'locked') mapLocked(el, (30 + 7 * w - m.pd) * 24); else openGuardWeek(w); },
     jBody: () => openBodySheet(),
     ckMood: el => { checkinDraft.mood = +el.dataset.v; buzz(); RENDER.today(); },

@@ -73,7 +73,7 @@ const fs = require('fs');
   ok('single log path day 29 gradual', !(await p.isVisible('[data-action="usedPouch"]')) && await p.isVisible('[data-action="taperAdd"]'));
 
   // Cold mode screens
-  await p.evaluate(() => { state.quitMode = 'cold_turkey'; state.startDateISO = new Date(Date.now() - 12.2 * 864e5).toISOString(); state.badgesSeen = BADGES.filter(b => b.ok(metrics())).map(b => b.id); state.lastBackup = 0; state.backupNudge = ''; save(); });
+  await p.evaluate(() => { state.quitMode = 'cold_turkey'; state.startDateISO = new Date(Date.now() - 12.2 * 864e5).toISOString(); state.firstUse = Date.parse(state.startDateISO) - 6e4; state.badgesSeen = BADGES.filter(b => b.ok(metrics())).map(b => b.id); state.lastBackup = 0; state.backupNudge = ''; save(); });
   // Honest days: time keeps counting, but a day earns its leaf only once we know how it went
   const honestA = await p.evaluate(() => { const m = metrics(); return { unk: unknownDays(m).length, clean: cleanDays(m) }; });
   ok('days without the app stay unconfirmed', honestA.unk > 0, JSON.stringify(honestA));

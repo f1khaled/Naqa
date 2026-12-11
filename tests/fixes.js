@@ -60,6 +60,19 @@ const URL = process.env.NAQA_URL || 'http://localhost:8765/index.html';
   });
   ok('dual and plural on the counter', /دقائق/.test(forms.min5) && /^ساعتين/.test(forms.h2), JSON.stringify(forms));
 
+  // a start date set in the past: the days before they first opened the app get one question, not just the last 7
+  await p.evaluate(() => {
+    const s = normalize(Object.assign({}, defaults(), { onboarded: true, quitMode: 'cold_turkey', lastBackup: Date.now(), legendSeen: true }));
+    s.startDateISO = new Date(Date.now() - 20.3 * 864e5).toISOString(); s.badgesSeen = BADGES.map(x => x.id);
+    s.seen = { a: [Date.now() - 1.2 * 864e5, Date.now() - 864e5] };
+    localStorage.setItem('naqa_v2', JSON.stringify(s));
+  });
+  await p.reload(); await p.waitForTimeout(1500);
+  const pre = await p.evaluate(() => ({ sheet: !!document.querySelector('#pre-yes'), pre: preUseDays(metrics()).length }));
+  await p.click('#pre-yes').catch(() => {}); await p.waitForTimeout(500);
+  const filled = await p.evaluate(() => { const m = metrics(); return { unknown: unknownDays(m).length, clean: cleanDays(m) }; });
+  ok('a past start date asks once about all the days before the app, and «yes» fills the tree', pre.sheet && pre.pre >= 18 && filled.unknown === 0 && filled.clean === 20, JSON.stringify({ pre, filled }));
+
   // a whole pasted order message
   ok('code is found inside a pasted message', await p.evaluate(() => keyNorm('شكراً لطلبك! رمزك: nq-3qtz-p9j3-y1ex — احتفظ فيه') === '3QTZP9J3Y1EX'));
 
