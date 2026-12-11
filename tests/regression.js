@@ -24,6 +24,7 @@ const fs = require('fs');
   ok('high dependence detected', (await p.textContent('#onb-body')).includes('عالٍ'));
   await p.click('[data-action="onbMode"][data-v="cold_turkey"]'); await p.click('[data-action="onbNRT"]'); await p.click('[data-action="onbNext"]');
   await p.click('[data-action="onbReason"][data-v="من أجل عائلتي"]'); await shot('02b-why', true); await p.click('[data-action="onbNext"]');
+  ok('quit day defaults to «now»', await p.getAttribute('[data-action="onbQuit"][data-v="now"]', 'aria-pressed') === 'true');
   await p.click('[data-action="onbQuit"][data-v="d3"]'); await p.click('[data-action="onbNext"]'); await shot('03-plan');
   ok('onboarding has 5 steps', (await p.$$eval('#onb-steps i', a => a.length)) === 5);
   await p.click('[data-action="onbFinish"]'); await p.waitForTimeout(600);

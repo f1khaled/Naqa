@@ -3462,7 +3462,7 @@
         ${row('support', 'hand-heart', 'دعم إضافي آمن', 'بدائل النيكوتين الطبية والصيدلي')}
         ${row('share', 'share-2', 'شارك بطاقة إنجازك', 'صورة بشجرتك وأرقامك')}
       </div>
-      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ${ar(30)}</p>`;
+      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ${ar(31)}</p>`;
     } else {
       html += patternsHTML(m);
     }
@@ -3838,12 +3838,12 @@
     onb.step = Math.max(0, ONB_STEPS.indexOf(step));
     onb.draft = {
       name: state.name, quitMode: state.quitMode,
-      start: toLocalInput(new Date(state.startDateISO)), quitChoice: state.onboarded ? 'custom' : 'd3',
+      start: toLocalInput(new Date(state.startDateISO)), quitChoice: state.onboarded ? 'custom' : 'now',
       dailyPouches: state.dailyPouches, pouchMg: state.pouchMg, canPrice: state.canPrice, pouchesPerCan: state.pouchesPerCan, currency: state.currency,
       triggers: state.triggers.slice(), reasons: state.reasons.slice(), letter: state.letter, goalName: state.goalName, goalPrice: state.goalPrice,
       ttfu: state.dep ? state.dep.ttfu : 1, night: state.dep ? state.dep.night : false, useNRT: !!state.useNRT
     };
-    if (!state.onboarded) { onb.draft.start = toLocalInput(quitChoiceDate('d3')); onb.draft.currency = guessCurrency(); }
+    if (!state.onboarded) { onb.draft.start = toLocalInput(quitChoiceDate('now')); onb.draft.currency = guessCurrency(); }
     $('#onb').hidden = false; document.body.style.overflow = 'hidden'; $$('.app, .tabbar').forEach(e => { e.inert = true; });
     renderOnb();
   }
@@ -3986,7 +3986,7 @@
   function finishOnb() {
     readOnbInputs();
     const D = onb.draft;
-    const startISO = D.start ? new Date(D.start).toISOString() : new Date().toISOString();
+    const startISO = D.start && D.quitChoice !== 'now' ? new Date(D.start).toISOString() : new Date().toISOString(); // «now» means when they tap finish
     const startChanged = state.onboarded && Math.abs(Date.parse(startISO) - Date.parse(state.startDateISO)) >= 60000;
     if (startChanged && Date.now() > Date.parse(state.startDateISO)) state.history.push({ start: state.startDateISO, end: new Date().toISOString(), hours: metrics().H });
     Object.assign(state, {

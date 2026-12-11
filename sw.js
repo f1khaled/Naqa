@@ -1,6 +1,6 @@
 // نَقَاء — offline cache. The page itself is network-first (so an update shows on the next open),
 // everything else cache-first with a background refresh.
-const CACHE = 'naqa-v30';
+const CACHE = 'naqa-v31';
 const MEDIA = 'naqa-media'; // voice messages survive app updates
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/readex-pro-arabic-400-normal.woff2', './fonts/readex-pro-arabic-600-normal.woff2'];
 // cache: 'reload' skips the browser's HTTP cache, so a new version never stores the old page
