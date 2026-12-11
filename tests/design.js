@@ -1,6 +1,7 @@
 // Design review round (v23-v24): what five designers found, kept fixed. Re-renders do not replay the entrance,
 // the big number never starts at zero, a sheet follows the finger, focus stays inside a sheet, the slip
-// after «نجدة» takes the one logging path, and Today shows its action without scrolling.
+// after «نجدة» takes the one logging path, and Today shows its action without scrolling. v25 (batch 4): switches
+// slide in place, the session fades out, day 30 breaks the tin in a full-scene celebration, and the map grows leaves.
 const { chromium, devices } = require('playwright');
 const URL = process.env.NAQA_URL || 'http://localhost:8765/index.html';
 
@@ -123,6 +124,43 @@ const URL = process.env.NAQA_URL || 'http://localhost:8765/index.html';
   const settled = await p.evaluate(() => getComputedStyle(document.getElementById('br-orb')).transform === 'none');
   ok('the start circle becomes the session disc', flip.open && flip.moving && settled, JSON.stringify({ flip, settled }));
   await p.evaluate(() => closeSession());
+
+  // 13. settings change in place, so a switch and the theme pill slide instead of jumping
+  await p.evaluate(() => go('me')); await p.waitForTimeout(300);
+  await p.click('#view-me [data-action="settings"]'); await p.waitForTimeout(500);
+  const sw = await p.evaluate(() => { const el = document.querySelector('#sheet-body .switch[data-action="haptics"]'); window.__sw = el; return el && el.getAttribute('aria-checked'); });
+  await p.click('#sheet-body .switch[data-action="haptics"]'); await p.waitForTimeout(100);
+  await p.click('#sheet-body [data-action="theme"][data-v="light"]'); await p.waitForTimeout(100);
+  const inPlace = await p.evaluate(() => {
+    const el = document.querySelector('#sheet-body .switch[data-action="haptics"]'), seg = document.querySelector('#sheet-body .seg.pill');
+    return { same: el === window.__sw, checked: el.getAttribute('aria-checked'), i: seg.style.getPropertyValue('--i'), theme: document.documentElement.dataset.theme };
+  });
+  await p.click('#sheet-body [data-action="theme"][data-v="dark"]'); await p.click('#sheet-body .switch[data-action="haptics"]');
+  ok('settings switches and the theme pill slide in place', sw === 'true' && inPlace.same && inPlace.checked === 'false' && inPlace.i === '0' && inPlace.theme === 'light', JSON.stringify(inPlace));
+  await p.evaluate(() => closeSheet()); await p.waitForTimeout(500);
+
+  // 14. the session leaves with a calm fade (it is closed at once; a still copy fades)
+  await p.evaluate(() => sessionStart()); await p.waitForTimeout(600);
+  const fade = await p.evaluate(() => { closeSession(); return { hidden: document.getElementById('session').hidden, ghost: !!document.querySelector('.session.ss-ghost'), inert: document.querySelector('.app').inert }; });
+  await p.waitForTimeout(500);
+  const gone = await p.evaluate(() => !document.querySelector('.session.ss-ghost'));
+  ok('the SOS session fades out and leaves nothing behind', fade.hidden && fade.ghost && !fade.inert && gone, JSON.stringify({ fade, gone }));
+
+  // 15. day 30: the celebration is the scene — the tin breaks, no medal — with its own ids
+  await setUser({ quitMode: 'cold_turkey' }, 30.2);
+  await p.evaluate(() => celebrate(BADGES.find(x => x.id === 'd30'))); await p.waitForTimeout(300);
+  const c30 = await p.evaluate(() => {
+    const c = document.querySelector('.celebrate');
+    return { scene: !!c.querySelector('.cel-scene svg'), medal: !!c.querySelector('.cel-medal'), shards: c.querySelectorAll('.shard').length, whole: !!c.querySelector('.can-whole'), roots: c.querySelectorAll('.root').length, ids: document.querySelectorAll('[id="skyG"]').length };
+  });
+  await p.evaluate(() => document.querySelectorAll('.celebrate').forEach(e => e.remove()));
+  ok('day 30 celebrates with the scene: the tin breaks and the roots spread', c30.scene && !c30.medal && c30.shards === 3 && c30.whole && c30.roots >= 4 && c30.ids === 1, JSON.stringify(c30));
+
+  // 16. the map: done days carry a leaf, one lock on the next station only, fog over what is ahead
+  await setUser({ quitMode: 'cold_turkey' }, 12.3);
+  await p.evaluate(() => go('journey')); await p.waitForTimeout(700);
+  const map = await p.evaluate(() => ({ leaves: document.querySelectorAll('#jmap .mnode.done .mleaf').length, next: document.querySelectorAll('#jmap .mnode.locked.next').length, locks: [...document.querySelectorAll('#jmap .mnode.locked')].filter(n => n.querySelector('.ic') && !n.classList.contains('gold') && !n.classList.contains('final')).length, fog: !!document.querySelector('#jmap .map-fog') }));
+  ok('the map shows leaves, one lock and fog ahead', map.leaves >= 8 && map.next === 1 && map.locks <= 1 && map.fog, JSON.stringify(map));
 
   R.forEach(r => console.log(r));
   if (errs.length) { console.log(errs.join('\n')); }

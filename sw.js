@@ -1,5 +1,5 @@
 // نَقَاء — offline cache (app shell + local fonts, cache-first with background refresh)
-const CACHE = 'naqa-v24';
+const CACHE = 'naqa-v25';
 const MEDIA = 'naqa-media'; // voice messages survive app updates
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/readex-pro-arabic-400-normal.woff2', './fonts/readex-pro-arabic-600-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

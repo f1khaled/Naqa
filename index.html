@@ -819,6 +819,16 @@
     .switch::after { top: 2px; right: 2px; width: 27px; height: 27px; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 1px 1px rgba(0, 0, 0, .16); }
     .switch[aria-checked="true"] { background: #34C759; }
     .switch[aria-checked="true"]::after { transform: translateX(-20px); background: #fff; }
+    .switch { transition: background .3s ease; }
+    .switch::after { transition: transform .3s cubic-bezier(.34, 1.36, .64, 1), width .2s ease; }
+    .switch:active::after { width: 33px; }
+    .switch[aria-checked="true"]:active::after { transform: translateX(-14px); }
+    /* segmented control with a pill that slides to the chosen segment */
+    .seg.pill { position: relative; isolation: isolate; }
+    .seg.pill::before { content: ""; position: absolute; z-index: -1; top: 2px; bottom: 2px; width: calc((100% - 4px) / var(--n)); right: calc(2px + (100% - 4px) / var(--n) * var(--i));
+      border-radius: 8px; background: var(--surface); box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 1px 1px rgba(0, 0, 0, .04); transition: right .3s cubic-bezier(.34, 1.36, .64, 1); }
+    [data-theme="dark"] .seg.pill::before { background: #636366; }
+    .seg.pill button, .seg.pill button[aria-pressed="true"], [data-theme="dark"] .seg.pill button[aria-pressed="true"] { background: transparent; box-shadow: none; }
 
     /* progress */
     .bar { height: 6px; background: var(--surface-2); }
@@ -946,25 +956,32 @@
     @keyframes fadeOut { to { opacity: 0; } }
 
     /* full-screen celebration */
-    .celebrate { position: fixed; inset: 0; z-index: 92; display: grid; place-items: center; padding: 24px; color: #fff; text-align: center;
-      background: radial-gradient(120% 80% at 50% 30%, #0F6B5E 0%, #06332D 60%, #021A17 100%); opacity: 0; transition: opacity .35s ease; }
+    .celebrate { position: fixed; inset: 0; z-index: 92; display: flex; flex-direction: column; align-items: center; padding: 0 0 max(28px, calc(env(safe-area-inset-bottom) + 16px)); color: #fff; text-align: center;
+      background: #04140F; opacity: 0; transition: opacity .35s ease; overflow: hidden; }
     .celebrate.on { opacity: 1; }
-    .cel-rays { position: absolute; width: 640px; height: 640px; left: 50%; top: 38%; margin: -320px 0 0 -320px; border-radius: 50%;
-      background: repeating-conic-gradient(rgba(255,255,255,.06) 0 10deg, transparent 10deg 20deg); animation: spin 40s linear infinite;
-      -webkit-mask: radial-gradient(circle, #000 20%, transparent 65%); mask: radial-gradient(circle, #000 20%, transparent 65%); }
+    .cel-scene { position: relative; align-self: stretch; flex: 1 1 auto; min-height: 38svh; overflow: hidden; }
+    @media (max-height: 640px) { .cel-title { font-size: 1.8824rem; } .cel-text { font-size: .9412rem; line-height: 1.6; } .cel-body { gap: 6px; } }
+    .cel-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transform-origin: 50% 86%; animation: celZoom .9s var(--ease) forwards; }
+    @keyframes celZoom { to { transform: scale(1.12); } }
+    .cel-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 84%, #04140F); }
+    .cel-body { position: relative; z-index: 1; max-width: 340px; padding: 8px 24px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .cel-kicker .ic { width: 1em; height: 1em; vertical-align: -2px; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .cel-body { position: relative; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-    .cel-medal { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; color: #3A2400;
-      background: radial-gradient(circle at 35% 30%, #FFF0C2, #FFC453 55%, #E08A1E); box-shadow: 0 20px 60px -10px rgba(255, 196, 83, .6), inset 0 -6px 14px rgba(0,0,0,.15);
-      transform: scale(.4); opacity: 0; transition: transform .7s cubic-bezier(.34, 1.56, .64, 1) .1s, opacity .3s ease .1s; }
-    .cel-medal .ic { width: 52px; height: 52px; }
-    .celebrate.on .cel-medal { transform: none; opacity: 1; }
+    .shard { animation: shardFall 1.1s cubic-bezier(.5, 0, .3, 1.2) .55s backwards; }
+    @keyframes shardFall { from { transform: var(--from); } }
+    .can-whole { animation: canGo .16s ease-in .55s forwards; }
+    .can-whole .ck { animation: ckGlow .5s ease-in .05s forwards; }
+    @keyframes canGo { to { opacity: 0; } }
+    @keyframes ckGlow { to { stroke: #FFF6DA; stroke-width: 2.4px; } }
+    .root { transform-box: view-box; animation: rootGrow 1.2s var(--ease) backwards; }
+    @keyframes rootGrow { from { transform: scale(0); } }
     .cel-kicker { margin: 10px 0 0; font-size: 0.8235rem; font-weight: 600; letter-spacing: .5px; color: #FFD27A; }
     .cel-title { margin: 0; font-size: 2.3529rem; font-weight: 800; line-height: 1.15; }
     .cel-text { margin: 0; font-size: 1rem; line-height: 1.7; color: rgba(255,255,255,.86); }
     .cel-sub { margin: 4px 0 10px; font-size: 0.8235rem; color: rgba(255,255,255,.7); }
-    .cel-body > *:not(.cel-medal) { opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .5s var(--ease); }
-    .celebrate.on .cel-body > *:not(.cel-medal) { opacity: 1; transform: none; transition-delay: .35s; }
+    .cel-body > * { animation: celUp .55s var(--ease) .8s backwards; }
+    .celebrate.big .cel-body > * { animation-delay: 2s; }
+    @keyframes celUp { from { opacity: 0; transform: translateY(10px); } }
     .cel-btn { width: 220px; background: #fff; color: #06332D; }
 
     /* immersive SOS session */
@@ -996,7 +1013,8 @@
     @keyframes launchIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 
     @media (prefers-reduced-motion: reduce) {
-      .sway, .cloud, .sun-glow, .cel-rays { animation: none !important; }
+      .sway, .cloud, .sun-glow, .celebrate .cel-scene svg { animation: none !important; }
+      .celebrate .cel-body > * { animation-delay: 0s !important; }
     }
   
     /* =========================================================
@@ -1006,18 +1024,22 @@
     [data-theme="dark"] { --node-off: #2C2C2E; --node-off-2: #161618; --node-on-2: #1A8F79; --node-gold: #FFB340; --node-gold-2: #B36B00; }
     .map { position: relative; margin: 2px 0 4px; min-height: 200px; }
     .map-svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
-    .map-road { fill: none; stroke: var(--node-off); stroke-width: 8; stroke-linecap: round; stroke-dasharray: .1 17; }
-    .map-prog { fill: none; stroke: color-mix(in srgb, var(--sage) 55%, var(--bg)); stroke-width: 8; stroke-linecap: round; }
+    .map-road { fill: none; stroke: var(--node-off); stroke-width: 10; stroke-linecap: round; stroke-dasharray: .1 17; }
+    .map-prog { fill: none; stroke: color-mix(in srgb, var(--sage) 55%, var(--bg)); stroke-width: 10; stroke-linecap: round; }
     .map.fresh .map-prog { animation: roadDraw .8s var(--ease) both .35s; }
     @keyframes roadDraw { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: 0; } }
 
     .mnode { position: absolute; z-index: 2; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; display: grid; place-items: center;
       font-size: 1.2941rem; font-weight: 800; transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
     .mnode .ic { width: 26px; height: 26px; stroke-width: 2.6; }
-    .mnode.done { background: var(--sage); color: var(--on-accent); box-shadow: 0 5px 0 var(--node-on-2); }
-    .mnode.locked { background: var(--node-off); color: var(--ink-3); box-shadow: 0 5px 0 var(--node-off-2); }
-    .mnode.locked .ic { width: 22px; height: 22px; }
-    .mnode.gold.done { background: var(--node-gold); color: #3A2400; box-shadow: 0 5px 0 var(--node-gold-2); }
+    .mnode.done { background: var(--sage); color: var(--on-accent); box-shadow: 0 3px 0 var(--node-on-2); }
+    .mnode .mleaf { width: 30px; height: 30px; }
+    .mnode.locked { width: 44px; height: 44px; margin: -22px 0 0 -22px; background: var(--bg); color: var(--ink-3); border: 2px solid var(--node-off); box-shadow: none; font-size: min(1rem, 20px); }
+    .mnode.locked .ic { width: 18px; height: 18px; }
+    .mnode.locked:active { box-shadow: none; }
+    .map-fog { position: absolute; left: -16px; right: -16px; bottom: 0; z-index: 4; pointer-events: none;
+      background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 55%, transparent) 90px); }
+    .mnode.gold.done { background: var(--node-gold); color: #3A2400; box-shadow: 0 3px 0 var(--node-gold-2); }
     .mnode.gold.locked { color: var(--node-gold); }
     .mnode.cur { width: 72px; height: 72px; margin: -36px 0 0 -36px; font-size: 1.6471rem; background: var(--sage); color: var(--on-accent);
       box-shadow: 0 6px 0 var(--node-on-2), 0 0 0 7px var(--bg), 0 0 0 10px var(--sage-soft); }
@@ -1044,11 +1066,9 @@
     .mregion { position: absolute; left: 0; right: 0; z-index: 3; transform: translateY(-50%); display: flex; align-items: center; gap: 12px;
       padding: 14px 16px; border-radius: 20px; background: var(--surface); }
     .mregion .h3 { margin: 1px 0; }
-    .mregion.cur { box-shadow: 0 0 0 2px var(--sage); }
     .mregion.done .ibox { background: var(--sage); color: var(--on-accent); }
     .mregion.locked .ibox { background: var(--node-off); color: var(--ink-3); }
     .mregion.locked .h3 { color: var(--ink-2); }
-    .mregion.guard.cur { box-shadow: 0 0 0 2px var(--sand); }
     .mr-lock { color: var(--ink-3); line-height: 0; }
     .mnode.unknown { background: var(--bg); color: var(--sage-ink); border: 3px dashed var(--sage); box-shadow: none; font-size: 1.5294rem; }
     .mnode.slip { background: color-mix(in srgb, var(--sand) 26%, var(--bg)); color: var(--sand-ink); box-shadow: 0 5px 0 color-mix(in srgb, var(--sand) 42%, var(--bg)); }
@@ -1085,7 +1105,15 @@
     /* =========================================================
        SESSION v15 — one disc, one guide, one ring. Everything centred.
        ========================================================= */
-    .session { background: #04100E; background-image: radial-gradient(110% 60% at 50% 45%, #0B2B26 0%, #04100E 70%); animation: ssIn .3s ease-out both; }
+    .session { background: #04100E; background-image: radial-gradient(110% 60% at 50% 45%, #0B2B26 0%, #04100E 70%); animation: ssIn .25s ease-out both; }
+    .session:not(.flip) > * { animation: ssSettle .45s cubic-bezier(.2, .8, .2, 1) .08s backwards; }
+    @keyframes ssSettle { from { opacity: 0; transform: scale(.96); } }
+    .session.ss-ghost { pointer-events: none; animation: ssOut .35s ease-in forwards; }
+    .session.ss-ghost > * { animation: none; }
+    @keyframes ssOut { from { opacity: 1; } to { opacity: 0; } }
+    /* «احبس»: the full disc glows softly while you hold */
+    .ss-stage.hold .ss-disc { animation: holdGlow 2.6s ease-in-out infinite; }
+    @keyframes holdGlow { 50% { box-shadow: 0 0 96px 6px rgba(110, 240, 210, .62), inset 0 -10px 30px rgba(0, 60, 50, .2); } }
     @keyframes ssIn { from { opacity: 0; } }
     .session-inner { gap: 0; padding: calc(var(--safe-t) + 12px) 20px calc(var(--safe-b) + 20px); }
     .ss-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
@@ -1147,6 +1175,7 @@
     /* reduce motion: breathing is the tool itself, slow and centred — keep it */
     @media (prefers-reduced-motion: reduce) {
       .ss-disc { transition-duration: var(--dur) !important; }
+      .ss-stage.hold .ss-disc, .session:not(.flip) > * { animation: none !important; }
       .ss-ring .prg { transition-duration: .3s !important; }
     }
 
@@ -2187,7 +2216,21 @@
   /* =========================================================
      HAPTICS / TOAST / CONFETTI / TOOLTIP
      ========================================================= */
-  const buzz = (p = 10) => { try { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; if (state.haptics && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+  const IOS_HAPTIC = (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && 'switch' in HTMLInputElement.prototype;
+  const HAPTIC_OK = !!navigator.vibrate || IOS_HAPTIC;
+  let hapEl = null;
+  function iosTick() {
+    if (!hapEl) {
+      hapEl = document.createElement('label');
+      hapEl.setAttribute('aria-hidden', 'true');
+      hapEl.style.cssText = 'position:fixed;left:-100px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      hapEl.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+      hapEl.addEventListener('click', e => e.stopPropagation());
+      document.body.appendChild(hapEl);
+    }
+    hapEl.click();
+  }
+  const buzz = (p = 10) => { try { if (!state.haptics || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return; if (navigator.vibrate) navigator.vibrate(p); else if (IOS_HAPTIC) iosTick(); } catch (e) {} };
   let toastT;
   function toast(msg, icon = 'circle-check') {
     $('#toast-ic').innerHTML = ic(icon, 'sm');
@@ -2203,18 +2246,21 @@
     const c = $('#confetti'), ctx = c.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
     c.width = innerWidth * dpr; c.height = innerHeight * dpr; ctx.scale(dpr, dpr);
-    const cols = ['#86B8A0', '#D8B27A', '#A9CDBA'];
+    const cols = ['#30D5B5', '#FFB340', '#8CF0D9', '#FFFFFF'];
     const P = Array.from({ length: 70 }, () => ({
       x: innerWidth / 2 + (Math.random() - .5) * 80, y: innerHeight * .35,
       vx: (Math.random() - .5) * 9, vy: -Math.random() * 9 - 3,
       r: 3 + Math.random() * 4, c: cols[(Math.random() * cols.length) | 0], a: Math.random() * 6, va: (Math.random() - .5) * .3
     }));
-    let f = 0;
-    (function loop() {
+    const LIFE = 1850;
+    let t0 = 0, last = 0;
+    requestAnimationFrame(function loop(ts) {
+      if (!t0) t0 = last = ts;
+      const k = Math.min(3, (ts - last) / 16.67), age = ts - t0; last = ts;
       ctx.clearRect(0, 0, innerWidth, innerHeight);
-      P.forEach(p => { p.vy += .22; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.a += p.va; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.globalAlpha = Math.max(0, 1 - f / 110); ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore(); });
-      if (++f < 110) requestAnimationFrame(loop); else ctx.clearRect(0, 0, innerWidth, innerHeight);
-    })();
+      P.forEach(p => { p.vy += .22 * k; p.x += p.vx * k; p.y += p.vy * k; p.vx *= Math.pow(.99, k); p.a += p.va * k; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.globalAlpha = Math.max(0, 1 - age / LIFE); ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore(); });
+      if (age < LIFE) requestAnimationFrame(loop); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+    });
   }
   let tipT;
   function showTip(el) {
@@ -2323,13 +2369,14 @@
     const el = document.createElement('div');
     el.className = 'celebrate';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.innerHTML = `<div class="cel-rays"></div>
+    const m = metrics(), big = b.id === 'd30' && m.free;
+    if (big) el.classList.add('big');
+    el.innerHTML = `<div class="cel-scene" aria-hidden="true">${sceneSVG(m, { align: 'xMidYMax', idp: 'cel', brk: big && !reduceMotion() })}</div>
       <div class="cel-body">
-        <div class="cel-medal">${ic(b.icon, 'xl')}</div>
-        <p class="cel-kicker">محطة جديدة</p>
+        <p class="cel-kicker">${ic(b.icon, 'xs')} ${big ? 'اليوم ٣٠' : 'محطة جديدة'}</p>
         <h2 class="cel-title">${b.t}</h2>
         <p class="cel-text">${b.d}</p>
-        <p class="cel-sub">${ic('sprout', 'xs')} تفتّحت زهرة جديدة على شجرتك</p>
+        <p class="cel-sub">${ic('sprout', 'xs')} ${big ? 'جذورك كسرت العلبة — ما عاد تحتاجها' : 'تفتّحت زهرة جديدة على شجرتك'}</p>
         <button class="btn cel-btn">كمّل</button>
         ${['d7', 'd14', 'd30'].includes(b.id) ? `<button class="cel-share">${ic('share-2', 'xs')} شارك شجرتك</button>` : ''}
       </div>`;
@@ -2342,7 +2389,9 @@
     const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 380); if (back && back.focus && document.contains(back)) back.focus({ preventScroll: true }); };
     el.querySelector('.cel-btn').onclick = close;
     const sh = el.querySelector('.cel-share'); if (sh) sh.onclick = () => shareCard();
-    confetti(); buzz([20, 40, 20]);
+    // day 30: the tin gives way first, then the confetti
+    if (big) setTimeout(() => { if (document.contains(el)) { confetti(); buzz([30, 50, 30, 50, 60]); } }, reduceMotion() ? 0 : 1250);
+    else { confetti(); buzz([20, 40, 20]); }
   }
 
   /* Sheet: animated close + drag-to-dismiss from the grabber */
@@ -2418,6 +2467,14 @@
     const mix = (night, day) => lerpHex(night, day, dl);
     const D = m.prep ? 0 : Math.min(m.pd, 30);
     const potStroke = mix('#8FA3B5', '#3B4F59');
+    const mixL = (night, day) => lerpHex(night, day, .45 + .55 * dl);
+    const P = (x, y) => x.toFixed(1) + ',' + y.toFixed(1);
+    // a filled, tapered quadratic stroke: trunks, branches and roots
+    const taper = (x0, y0, cx, cy, x1, y1, w0, w1) => {
+      const nrm = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+      const a = nrm(x0, y0, cx, cy), b = nrm(cx, cy, x1, y1), c = nrm(x0, y0, x1, y1), h0 = w0 / 2, h1 = w1 / 2, hm = (w0 + w1) / 4;
+      return `M${P(x0 + a[0] * h0, y0 + a[1] * h0)} Q${P(cx + c[0] * hm, cy + c[1] * hm)} ${P(x1 + b[0] * h1, y1 + b[1] * h1)} A${h1.toFixed(2)},${h1.toFixed(2)} 0 0 0 ${P(x1 - b[0] * h1, y1 - b[1] * h1)} Q${P(cx - c[0] * hm, cy - c[1] * hm)} ${P(x0 - a[0] * h0, y0 - a[1] * h0)}Z`;
+    };
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" preserveAspectRatio="${opts.align || 'xMidYMid'} slice" role="img" aria-label="علبتك القديمة تُنبت شجرة: ورقة لكل يوم بلا نيكوتين">
       <defs>
         <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky.top}"/><stop offset="1" stop-color="${sky.bot}"/></linearGradient>
@@ -2427,8 +2484,8 @@
         <linearGradient id="hillN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix('#183142', '#5FA585')}"/><stop offset="1" stop-color="${mix('#10222E', '#3F8466')}"/></linearGradient>
         <linearGradient id="potG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${mix('#3A4B5C', '#FFFDF8')}"/><stop offset=".6" stop-color="${mix('#2C3A48', '#EFE8DC')}"/><stop offset="1" stop-color="${mix('#222E3A', '#D6CDBF')}"/></linearGradient>
         <radialGradient id="soilG" cx=".5" cy=".4"><stop offset="0" stop-color="#7A5A42"/><stop offset="1" stop-color="#4E3828"/></radialGradient>
-        <linearGradient id="leafA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FD3A8"/><stop offset="1" stop-color="#0E8566"/></linearGradient>
-        <linearGradient id="leafB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9BEBCF"/><stop offset="1" stop-color="#34AE8A"/></linearGradient>
+        <linearGradient id="leafA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mixL('#1C8F72', '#3FD3A8')}"/><stop offset="1" stop-color="${mixL('#0A5544', '#0E8566')}"/></linearGradient>
+        <linearGradient id="leafB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mixL('#5DBA9C', '#9BEBCF')}"/><stop offset="1" stop-color="${mixL('#1E7A60', '#34AE8A')}"/></linearGradient>
         <radialGradient id="fruitG" cx=".35" cy=".3"><stop offset="0" stop-color="#FFE29A"/><stop offset=".55" stop-color="#FFB547"/><stop offset="1" stop-color="#E9822A"/></radialGradient>
         <radialGradient id="auraG"><stop offset="0" stop-color="#5FE0B8" stop-opacity=".28"/><stop offset="1" stop-color="#5FE0B8" stop-opacity="0"/></radialGradient>
       </defs>
@@ -2446,37 +2503,71 @@
       s += `<g opacity="${clamp(dl * 1.3, 0, 1).toFixed(2)}"><circle class="${st ? '' : 'sun-glow'}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="62" fill="url(#sunG)"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="14" fill="${sc}"/></g>`;
     }
     // clouds
-    const cloud = (x, y, k, o) => `<g class="${st ? '' : 'cloud'}" style="animation-delay:-${(x / 9).toFixed(1)}s" opacity="${o}" fill="#FFFFFF"><ellipse cx="${x}" cy="${y}" rx="${22 * k}" ry="${8 * k}"/><ellipse cx="${x - 12 * k}" cy="${y + 2 * k}" rx="${12 * k}" ry="${7 * k}"/><ellipse cx="${x + 10 * k}" cy="${y - 4 * k}" rx="${13 * k}" ry="${9 * k}"/></g>`;
-    const co = (.15 + dl * .55).toFixed(2);
+    const cloud = (x, y, k, o) => `<g class="${st ? '' : 'cloud'}" style="animation-delay:-${(x / 9).toFixed(1)}s" opacity="${o}" fill="${mix(lerpHex(sky.top, '#FFFFFF', .18), '#FFFFFF')}"><ellipse cx="${x}" cy="${y}" rx="${22 * k}" ry="${8 * k}"/><ellipse cx="${x - 12 * k}" cy="${y + 2 * k}" rx="${12 * k}" ry="${7 * k}"/><ellipse cx="${x + 10 * k}" cy="${y - 4 * k}" rx="${13 * k}" ry="${9 * k}"/></g>`;
+    const co = (.42 + dl * .28).toFixed(2);
     s += cloud(118, 56, 1, co) + cloud(40, 96, .75, (co * .8).toFixed(2)) + cloud(206, 120, .6, (co * .7).toFixed(2));
     // layered hills
     s += `<path d="M0,178 Q70,150 150,170 T300,160 T360,166 V240 H0Z" fill="url(#hillF)"/>
       <path d="M0,196 Q80,174 170,190 T360,186 V240 H0Z" fill="url(#hillM)"/>
       <path d="M0,214 Q90,200 180,207 T360,204 V240 H0Z" fill="url(#hillN)"/>`;
     // grass
-    s += `<g stroke="${mix('#2A5A4A', '#2F7D5F')}" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".8">${[[118, 210], [126, 212], [236, 209], [244, 211], [96, 213], [266, 212]].map(([x, y]) => `<path d="M${x},${y} q-2,-6 -4,-9 M${x},${y} q1,-7 2,-10 M${x},${y} q3,-5 6,-7"/>`).join('')}</g>`;
+    const blade = (x, y, h, l) => `<path d="M${P(x - 1.3, y)} Q${P(x - .9 + l * .35, y - h * .55)} ${P(x + l, y - h)} Q${P(x + 1 + l * .25, y - h * .5)} ${P(x + 1.3, y)}Z"/>`;
+    s += `<g fill="${mix('#2A5A4A', '#3A8F68')}" opacity=".92">${[[118, 211], [126, 213], [236, 210], [244, 212], [96, 214], [266, 213], [300, 215], [62, 216]].map(([x, y], i) => blade(x - 2, y, 8 + (i % 3), -4) + blade(x, y, 11 - (i % 2) * 2, 1) + blade(x + 2, y, 7, 5)).join('')}</g>`;
+    if (m.free) {
+      const wk = AFTER30.filter((a, w) => state.completedChallenges['w' + w]).length;
+      [[104, 216], [258, 218], [84, 220], [280, 216], [122, 224], [242, 223], [66, 222], [300, 221], [140, 226]].slice(0, wk).forEach(([x, y], i) => {
+        const pc = ['#FFB3A7', '#FFD27A', '#C9B6FF'][i % 3];
+        s += `<g><path d="M${x},${y + 6} q1,-4 0,-6" stroke="${mix('#2A5A4A', '#3A8F68')}" stroke-width="1" fill="none"/>${[0, 72, 144, 216, 288].map(a => `<circle cx="${(x + Math.cos(a * Math.PI / 180) * 2.4).toFixed(1)}" cy="${(y + Math.sin(a * Math.PI / 180) * 2.4).toFixed(1)}" r="1.9" fill="${pc}"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.4" fill="#FFE9A8"/></g>`;
+      });
+    }
     // pot (the old tin), shadow first
-    const potO = m.free ? .45 : 1;
     s += opts.hero ? '<g transform="translate(-22 0)">' : '<g>';
-    s += `<ellipse cx="182" cy="208" rx="54" ry="6" fill="#000" opacity="${(.12 + dl * .08).toFixed(2)}"/><g opacity="${potO}">`;
-    if (!m.prep) s += `<g transform="translate(252 192) rotate(-16)"><ellipse rx="12" ry="25" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6"/><ellipse rx="7" ry="16" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".45"/></g>`;
-    s += `<path d="M134,176 L137,202 A43,8 0 0 0 223,202 L226,176" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6" stroke-linejoin="round"/>
+    s += `<ellipse cx="182" cy="208" rx="${m.free ? 64 : 54}" ry="6" fill="#000" opacity="${(.12 + dl * .08).toFixed(2)}"/>`;
+    const potHi = (.15 + dl * .35).toFixed(2);
+    const lid = c => `<g transform="translate(252 192) rotate(-16)"${c ? ' opacity=".75"' : ''}><ellipse rx="12" ry="25" fill="${c || 'url(#potG)'}" stroke="${potStroke}" stroke-width="1.6"/><ellipse rx="7" ry="16" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".45"/></g>`;
+    // a shard that, in the day-30 celebration, starts in place and falls open
+    const shard = (tf, inv, org, inner) => `<g transform="${tf}">${opts.brk ? `<g class="shard" style="--from:${inv};transform-origin:${org}">` : '<g>'}${inner}</g></g>`;
+    if (m.free) {
+      s += lid(mix('#5E656C', '#8A8F94'));
+      // roots: thick and tapered, reaching out over the ground
+      const roots = [[163, 203, 140, 213, 110, 214, 6, 1.2], [197, 203, 222, 213, 252, 213, 6, 1.2], [179, 206, 184, 216, 172, 224, 4.5, 1], [148, 199, 130, 205, 116, 203, 3.4, .9], [212, 199, 230, 205, 244, 202, 3.4, .9], [170, 206, 160, 216, 146, 222, 3, .8]];
+      s += `<g fill="${mix('#4A3626', '#6B4E3A')}">` + roots.map(([x0, y0, cx, cy, x1, y1, w0, w1], i) => `<path${opts.brk ? ` class="root" style="transform-origin:${x0}px ${y0}px;animation-delay:${(1.15 + i * .08).toFixed(2)}s"` : ''} d="${taper(x0, y0, cx, cy, x1, y1, w0, w1)}"/>`).join('') + '</g>';
+      // the soil keeps the tin's shape, held together by roots
+      s += `<path d="M136,177 L139,201 Q180,213 221,201 L224,177 Q180,195 136,177Z" fill="url(#soilG)"/>
+        <ellipse cx="180" cy="176" rx="45" ry="8.5" fill="url(#soilG)"/>
+        <g stroke="${mix('#7E5F45', '#A07C5C')}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".9"><path d="M172,186 q-6,7 -22,10 M187,187 q5,8 20,9 M178,190 q2,7 -3,14 M160,196 q-6,3 -14,2 M200,197 q6,2 13,0 M165,201 q8,3 22,1"/></g>`;
+      const shL = 'M134,176 L137,202 Q146,207 156,208.6 L160,199 L154,190 L159,182.5 Q146,182 134,176Z', shR = 'M226,176 L223,202 Q214,207 204,208.6 L200,199 L206,190 L201,182.5 Q214,182 226,176Z';
+      const face = d => `<path d="${d}" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6" stroke-linejoin="round"/>`;
+      s += shard('translate(-10 1) rotate(-16 137 206)', 'rotate(16deg) translate(10px,-1px)', '137px 206px', face(shL) + `<path d="M140,182 L142,198" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="${potHi}"/>`);
+      s += shard('translate(10 1) rotate(16 223 206)', 'rotate(-16deg) translate(-10px,-1px)', '223px 206px', face(shR));
+      s += shard('translate(272 214)', 'translate(-92px,-22px) rotate(40deg)', '0px 0px', `<path d="M-7,-1 L3,-5 L8,0 L5,3 L-5,3Z" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.3" stroke-linejoin="round"/>`);
+      // day-30 celebration: the whole, cracked tin stands for a moment, then gives way to the shards
+      if (opts.brk) s += `<g class="can-whole"><path d="M134,176 L137,202 A43,8 0 0 0 223,202 L226,176" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M140,182 L142,198" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="${potHi}"/>
+        <ellipse cx="180" cy="176" rx="46" ry="9" fill="url(#soilG)" stroke="${potStroke}" stroke-width="1.6"/>
+        <path class="ck" d="M150,183 L154,189 L150.5,194 L155,200 L152,206 M154,189 L160,192.5 L163,199 M208,183 L204.5,190 L209,196 L205.5,203 M209,196 L215,199.5 M185,185 L187.5,191 L184,197" stroke="${potStroke}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    } else {
+      if (!m.prep) s += lid('');
+      s += `<path d="M134,176 L137,202 A43,8 0 0 0 223,202 L226,176" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6" stroke-linejoin="round"/>
       <path d="M135.4,186 A44.6,8.4 0 0 0 224.6,186" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".35"/>
-      <path d="M140,182 L142,198" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="${(.15 + dl * .35).toFixed(2)}"/>`;
+      <path d="M140,182 L142,198" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="${potHi}"/>`;
+    }
     if (m.prep) {
       s += `<path d="M132,176 L132,170 A48,9.5 0 0 1 228,170 L228,176 A48,9.5 0 0 1 132,176Z" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6"/>
         <ellipse cx="180" cy="170" rx="48" ry="9.5" fill="url(#potG)" stroke="${potStroke}" stroke-width="1.6"/>
         <ellipse cx="180" cy="170" rx="30" ry="5.5" fill="none" stroke="${potStroke}" stroke-width="1" opacity=".45"/>
         <circle class="${st ? '' : 'bud'}" cx="180" cy="162" r="12" fill="#FFB547" opacity=".3"/>
         <ellipse cx="180" cy="162" rx="5" ry="3.8" fill="url(#fruitG)"/>`;
-    } else {
+    } else if (!m.free) {
       s += `<ellipse cx="180" cy="176" rx="46" ry="9" fill="url(#soilG)" stroke="${potStroke}" stroke-width="1.6"/>`;
-      const crack = clamp((m.pd - 10) / 12, 0, 1);
-      if (crack > 0) s += `<path d="M152,180 l4,7 l-3,6 l5,8" stroke="${potStroke}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity="${crack.toFixed(2)}"/>`;
-      if (m.pd >= 18) s += `<path d="M207,180 l-3,8 l4,6 l-2,9" stroke="${potStroke}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity="${clamp((m.pd - 18) / 8, 0, 1).toFixed(2)}"/>`;
+      // cracks: zigzags that lengthen and branch as the days pass, each with a lit edge
+      const cracks = [[10, 7, 'M150,183 L154,189 L150.5,194 L155,200 L152,206'], [14, 6, 'M154,189 L160,192.5 L163,199'], [18, 7, 'M208,183 L204.5,190 L209,196 L205.5,203'], [21, 5, 'M209,196 L215,199.5'], [24, 5, 'M185,185 L187.5,191 L184,197']];
+      cracks.forEach(([from, span, d]) => {
+        const c = clamp((m.pd - from + 1) / span, 0, 1); if (c <= 0) return;
+        const dash = `pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - c).toFixed(3)}"`;
+        s += `<path d="${d}" ${dash} transform="translate(.9 .4)" stroke="#FFFFFF" stroke-width=".8" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="${(.18 + dl * .3).toFixed(2)}"/><path d="${d}" ${dash} stroke="${potStroke}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      });
     }
-    s += '</g>';
-    if (m.free) s += `<path d="M168,200 q-12,9 -30,10 M192,201 q12,8 30,9 M180,203 q3,8 -4,12" stroke="#6B4E3A" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
     if (!m.prep) {
       const b0 = TREE.br[0];
       const f0 = Math.max(.28, clamp(D / Math.max(.01, b0.en), 0, 1));
@@ -2494,22 +2585,26 @@
         const cx = pos.reduce((a, [, L]) => a + L.x, 0) / pos.length, cy = pos.reduce((a, [, L]) => a + L.y, 0) / pos.length;
         s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(26 + pos.length * 1.6).toFixed(1)}" fill="url(#auraG)"/>`;
       }
-      // branches: shadow stroke + highlight stroke for depth
-      s += '<g stroke-linecap="round" fill="none">';
+      // branches: filled and tapered (thick at the base, fine at the tips), lit on one side
+      const g = 0.5 + 0.5 * Math.min(1, D / 10), buds = [];
+      let bark = '', lit = '';
       TREE.br.forEach((b, i) => {
         let f = clamp((D - b.st) / Math.max(.01, b.en - b.st), 0, 1);
         if (i === 0) f = Math.max(.28, f);
         if (f <= 0) return;
-        const w = Math.max(1.3, b.w * (0.5 + 0.5 * Math.min(1, D / 10)));
-        const d = `M${b.x.toFixed(1)},${b.y.toFixed(1)} Q${b.cx.toFixed(1)},${b.cy.toFixed(1)} ${b.x2.toFixed(1)},${b.y2.toFixed(1)}`;
-        s += `<path d="${d}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - f).toFixed(3)}" stroke="#5A3F2E" stroke-width="${w.toFixed(2)}"/>`;
-        if (w > 2.2) s += `<path d="${d}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - f).toFixed(3)}" stroke="#9A7255" stroke-width="${(w * .38).toFixed(2)}" transform="translate(-.7 0)" opacity=".8"/>`;
+        const ax = b.x + (b.cx - b.x) * f, ay = b.y + (b.cy - b.y) * f;
+        const ex = ax + (b.cx + (b.x2 - b.cx) * f - ax) * f, ey = ay + (b.cy + (b.y2 - b.cy) * f - ay) * f;
+        const w0 = Math.max(1.3, b.w * g) * (i === 0 ? 1.25 : 1), w1 = Math.max(.9, b.w * .64 * g);
+        bark += `<path d="${taper(b.x, b.y, ax, ay, ex, ey, w0, w1)}"/>`;
+        if (w0 > 2.4) lit += `<path d="M${P(b.x - w0 * .22, b.y)} Q${P(ax - w0 * .2, ay)} ${P(ex - w1 * .2, ey)}" stroke-width="${(w0 * .26).toFixed(2)}"/>`;
+        if ((f < 1 && b.d >= 1) || (f >= 1 && b.d === 4)) buds.push([ex, ey]);
       });
-      s += '</g>';
+      s += `<g fill="${mix('#3E2C22', '#6B4A36')}">${bark}</g><g stroke="${mix('#6E5442', '#A47C5E')}" fill="none" stroke-linecap="round" opacity=".7">${lit}</g>`;
+      s += `<g fill="${mixL('#5FB89A', '#9BEBCF')}">${buds.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9"/>`).join('')}</g>`;
       pos.forEach(([k, L]) => {
         const bud = !m.free && k === m.day, sc = bud ? .95 : 1.3;
         s += `<g transform="translate(${L.x.toFixed(1)} ${L.y.toFixed(1)}) rotate(${L.rot + 90}) scale(${sc})"><g class="${bud && !st ? 'bud' : ''}"><path d="M0,-7.5 C5.2,-4.5 5.2,4 0,8 C-5.2,4 -5.2,-4.5 0,-7.5Z" fill="url(#leaf${k % 2 ? 'A' : 'B'})"/><path d="M0,-6 L0,6.5" stroke="#FFFFFF" stroke-width=".7" opacity=".35"/></g></g>`;
-        if (k <= 30 && state.completedChallenges[k]) s += `<g class="${!st && k === justFruit ? 'fruit-pop' : ''}" transform="translate(${(L.x + 5).toFixed(1)} ${(L.y + 4).toFixed(1)})"><circle r="3.4" fill="url(#fruitG)"/><circle cx="-1" cy="-1.2" r=".9" fill="#FFF7DD" opacity=".9"/></g>`;
+        if (k <= 30 && state.completedChallenges[k]) s += `<g transform="translate(${(L.x + 4).toFixed(1)} ${(L.y + 3).toFixed(1)})"><g class="${!st && k === justFruit ? 'fruit-pop' : ''}"><path d="M0,0 q1.4,2.4 .4,4.6" stroke="${mix('#5A4535', '#6B4A36')}" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx=".4" cy="8.2" r="3.8" fill="url(#fruitG)"/><circle cx="-.8" cy="6.9" r="1" fill="#FFF7DD" opacity=".9"/></g></g>`;
       });
       DAYS.filter(d => d.ms && d.day < m.day + (m.free ? 1 : 0)).forEach(d => {
         const L = TREE.leaf[d.day + 40] || TREE.leaf[d.day]; if (!L || L.avail > D + .25) return;
@@ -2521,6 +2616,7 @@
     s += '</g>';
     if (dl < .35 && !st) s += '<g fill="#FFE9A8">' + [[110, 150], [252, 140], [150, 110], [220, 120], [80, 175], [285, 168]].map(([x, y], i) => `<circle class="firefly" style="animation-delay:${i * .9}s" cx="${x}" cy="${y}" r="1.5"/>`).join('') + '</g>';
     s += '</svg>';
+    if (opts.idp) s = s.replace(/id="([A-Za-z]+)"/g, `id="${opts.idp}$1"`).replace(/url\(#/g, `url(#${opts.idp}`);
     return s;
   }
   const leavesW = n => plural(n, ['ورقة واحدة', 'ورقتان', 'أوراق', 'ورقة']);
@@ -2865,11 +2961,13 @@
     </div>`;
   }
 
+  const MAP_LEAF = '<svg class="mleaf" viewBox="-10 -10 20 20" aria-hidden="true"><g transform="rotate(40) scale(1.1)"><path d="M0,-7.5 C5.2,-4.5 5.2,4 0,8 C-5.2,4 -5.2,-4.5 0,-7.5Z" fill="currentColor"/><path d="M0,-5.5 L0,6" stroke="var(--sage)" stroke-width="1.1" stroke-linecap="round"/></g></svg>';
   function mapNodeHTML(it, x, y, W, m) {
     const cur = it.st === 'cur', locked = it.st === 'locked', gold = !!(it.ms || it.final);
     const r = cur ? 36 : 30;
-    const icon = it.kind === 'start' ? 'flag' : it.final ? 'crown' : cur ? '' : locked ? (gold ? 'star' : 'lock') : it.st !== 'done' ? '' : (gold ? 'star' : 'check');
-    const inner = icon ? ic(icon) : `<span class="num">${it.st === 'unknown' ? '؟' : ar(it.kind === 'week' ? it.w + 5 : it.day)}</span>`;
+    // done days carry a leaf (the same one that grows on the tree); only the next locked station shows a lock
+    const icon = it.kind === 'start' ? 'flag' : it.final ? 'crown' : cur ? '' : locked ? (gold ? 'star' : it.next ? 'lock' : '') : it.st !== 'done' ? '' : (gold ? 'star' : 'leaf');
+    const inner = icon === 'leaf' ? MAP_LEAF : icon ? ic(icon) : `<span class="num">${it.st === 'unknown' ? '؟' : ar(it.kind === 'week' ? it.w + 5 : it.day)}</span>`;
     const act = it.kind === 'start' ? 'data-action="tab" data-tab="today"'
       : it.kind === 'week' ? `data-action="mapWeek" data-w="${it.w}" data-st="${it.st}"`
       : `data-action="mapDay" data-day="${it.day}" data-st="${it.st}"`;
@@ -2883,7 +2981,7 @@
     const right = x < W / 2, gap = r + 12;
     const pos = right ? `left:${x + gap}px;width:${Math.max(60, W - x - gap - 4)}px` : `left:4px;width:${Math.max(60, x - gap - 4)}px`;
     const label = it.kind === 'day' ? 'اليوم ' + ar(it.day) : kick;
-    return `<button class="mnode ${it.st} ${gold ? 'gold' : ''} ${it.final ? 'final' : ''}" style="left:${x}px;top:${y}px" ${act} aria-label="${label}${locked ? ' — مقفلة' : ''}">${inner}</button>
+    return `<button class="mnode ${it.st} ${gold ? 'gold' : ''} ${it.next ? 'next' : ''} ${it.final ? 'final' : ''}" style="left:${x}px;top:${y}px" ${act} aria-label="${label}${locked ? ' — مقفلة' : ''}">${inner}</button>
       <div class="mlabel ${right ? 'r' : 'l'} ${it.st}" style="${pos};top:${y}px" ${act} aria-hidden="true">
         <span class="ml-k">${kick}</span>${title ? `<span class="ml-t">${title}</span>` : ''}
       </div>`;
@@ -2892,12 +2990,13 @@
   function layoutMap(m) {
     const box = $('#jmap'); if (!box) return;
     const W = box.clientWidth || 358;
-    let Y = 6, k = 0, html = '', curPt = -1;
+    let Y = 6, k = 0, html = '', curPt = -1, fogY = -1;
     const pts = [];
     mapItems(m).forEach(it => {
       if (it.kind === 'region') { html += mapRegionHTML(it, Y + MAP_BANNER / 2); Y += MAP_BANNER; return; }
       const y = Y + MAP_ROW / 2, x = Math.round(W * mapX(k++) / 100);
       Y += MAP_ROW;
+      if (it.st === 'locked' && fogY < 0) { it = Object.assign({}, it, { next: true }); fogY = y + MAP_ROW * .45; }
       pts.push([x, y]); if (it.st === 'cur') curPt = pts.length - 1;
       html += mapNodeHTML(it, x, y, W, m);
     });
@@ -2910,7 +3009,8 @@
     const prog = curPt > 0 ? pts.slice(0, curPt + 1) : [];
     box.style.height = H + 'px';
     box.innerHTML = `<svg class="map-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-      <path class="map-road" d="${d(pts)}"/>${prog.length ? `<path class="map-prog" d="${d(prog)}"/>` : ''}</svg>` + html;
+      <path class="map-road" d="${d(pts)}"/>${prog.length ? `<path class="map-prog" d="${d(prog)}"/>` : ''}</svg>` + html
+      + (fogY > 0 ? `<div class="map-fog" style="top:${Math.round(fogY)}px" aria-hidden="true"></div>` : '');
     const pp = $('.map-prog', box);
     const fresh = !m.prep && curPt > 0 && state.mapDay !== m.day;
     if (pp && pp.getTotalLength && fresh) {
@@ -3267,8 +3367,8 @@
         <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm soft-sand grow" data-action="export">${ic('download', 'xs')} حفظ نسخة</button><button class="btn sm soft grow" data-action="install">${ic('smartphone', 'xs')} ثبّته</button></div></div>` : ''}
       <div class="list" style="box-shadow:none">
         <div class="list-row"><span class="ibox sm">${ic('palette', 'sm')}</span><div class="grow" style="min-width:56px"><div class="t" style="white-space:nowrap">المظهر</div></div>
-          <div class="seg" style="flex:0 1 176px;min-width:0">${[['light', 'فاتح'], ['dark', 'داكن'], ['auto', 'تلقائي']].map(([v, t]) => `<button data-action="theme" data-v="${v}" aria-pressed="${state.theme === v}" style="min-height:32px;font-size:12px">${t}</button>`).join('')}</div></div>
-        <div class="list-row"><span class="ibox sm">${ic('vibrate', 'sm')}</span><div class="grow"><div class="t">الاهتزاز اللمسي</div></div>${sw('haptics', state.haptics, 'الاهتزاز')}</div>
+          <div class="seg pill" style="flex:0 1 176px;min-width:0;--n:3;--i:${Math.max(0, ['light', 'dark', 'auto'].indexOf(state.theme))}">${[['light', 'فاتح'], ['dark', 'داكن'], ['auto', 'تلقائي']].map(([v, t]) => `<button data-action="theme" data-v="${v}" aria-pressed="${state.theme === v}" style="min-height:32px;font-size:12px">${t}</button>`).join('')}</div></div>
+        ${HAPTIC_OK ? `<div class="list-row"><span class="ibox sm">${ic('vibrate', 'sm')}</span><div class="grow"><div class="t">الاهتزاز اللمسي</div></div>${sw('haptics', state.haptics, 'الاهتزاز')}</div>` : ''}
         <div class="list-row"><span class="ibox sm">${ic('banknote', 'sm')}</span><div class="grow"><div class="t">العملة</div></div>
           <select class="input" style="width:104px;min-height:38px" data-change="currency" aria-label="العملة">${CURRENCIES.map(c => `<option ${c === state.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
       </div>
@@ -3545,8 +3645,16 @@
     openOutcome({ title: auto ? 'مرّت ٣ دقايق. كيفك الحين؟' : 'كيف خلصت الرغبة؟', src: 'sos', after: closeSession });
   }
   function closeSession() {
+    const se = $('#session');
+    // a still copy fades out on top, so the real session can close at once
+    if (!se.hidden && !reduceMotion()) {
+      const g = se.cloneNode(true);
+      g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+      g.classList.add('ss-ghost'); g.classList.remove('flip'); g.setAttribute('aria-hidden', 'true'); g.inert = true; delete g.dataset.modal;
+      se.after(g); setTimeout(() => g.remove(), 400);
+    }
     breathStop(); clearInterval(sess.timer); sess.timer = null;
-    $('#session').hidden = true; document.body.style.overflow = '';
+    se.hidden = true; document.body.style.overflow = '';
     modalOff($('#session'));
     if (currentTab === 'sos') rerender();
   }
@@ -3582,6 +3690,7 @@
       if (sec === 0) {
         orb.style.setProperty('--dur', secs + 's');
         orb.style.setProperty('--s', scale);
+        orb.classList.toggle('hold', label.startsWith('احبس'));
         $('#br-ph').textContent = label;
         if (label !== 'استعد') buzz(label.startsWith('احبس') ? 8 : 18);
       }
@@ -3595,7 +3704,7 @@
   }
   function breathStop(label) {
     clearInterval(br.timer); br.timer = null;
-    const o = $('#br-orb'); if (o) { o.style.setProperty('--dur', '.8s'); o.style.setProperty('--s', .6); }
+    const o = $('#br-orb'); if (o) { o.style.setProperty('--dur', '.8s'); o.style.setProperty('--s', .6); o.classList.remove('hold'); }
     if (label != null && $('#br-ph')) { $('#br-ph').textContent = label; $('#br-sec').textContent = ''; }
   }
 
@@ -3945,8 +4054,13 @@
       const k = Object.keys(BREATHS), next = k[(k.indexOf(state.breathPattern) + 1) % k.length], p = BREATHS[next];
       state.breathPattern = next; save(); renderBreath(); if (!sess.paused) breathStart(); toast(p.t + ' — ' + p.d, 'wind');
     },
-    theme: el => { state.theme = el.dataset.v; save(false); applyTheme(); openSettings(); rerender(); },
-    haptics: () => { state.haptics = !state.haptics; save(false); buzz(20); openSettings(); },
+    theme: el => {
+      state.theme = el.dataset.v; save(false); applyTheme(); rerender();
+      const seg = el.parentElement, bs = [...seg.children];
+      bs.forEach(b => b.setAttribute('aria-pressed', b === el));
+      seg.style.setProperty('--i', bs.indexOf(el)); buzz(8);
+    },
+    haptics: el => { state.haptics = !state.haptics; save(false); buzz(20); if (el) el.setAttribute('aria-checked', state.haptics); },
     share: () => shareCard(),
     export: () => {
       const data = Object.assign({}, state, { firebaseConfig: Object.assign({}, state.firebaseConfig, { idToken: '', refreshToken: '' }) });
