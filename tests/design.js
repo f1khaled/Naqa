@@ -162,6 +162,25 @@ const URL = process.env.NAQA_URL || 'http://localhost:8765/index.html';
   const map = await p.evaluate(() => ({ leaves: document.querySelectorAll('#jmap .mnode.done .mleaf').length, next: document.querySelectorAll('#jmap .mnode.locked.next').length, locks: [...document.querySelectorAll('#jmap .mnode.locked')].filter(n => n.querySelector('.ic') && !n.classList.contains('gold') && !n.classList.contains('final')).length, fog: !!document.querySelector('#jmap .map-fog') }));
   ok('the map shows leaves, one lock and fog ahead', map.leaves >= 8 && map.next === 1 && map.locks <= 1 && map.fog, JSON.stringify(map));
 
+  // 17. opening from «ابدأ» never blinks: once the session is shown it stays shown
+  await p.evaluate(() => { document.querySelectorAll('.celebrate').forEach(e => e.remove()); go('sos'); }); await p.waitForTimeout(500);
+  await p.click('.sos-orb');
+  const blink = await p.evaluate(async () => {
+    // the opacity of the session's own children (a child's opacity is not inherited by getComputedStyle)
+    const se = document.getElementById('session'), seen = [];
+    for (let i = 0; i < 35; i++) { seen.push(Math.min(...[...se.children].map(c => +getComputedStyle(c).opacity))); await new Promise(r => setTimeout(r, 40)); }
+    const peak = seen.findIndex(o => o > .98);
+    return { peak, dip: peak < 0 ? 0 : Math.min(...seen.slice(peak)), seen: seen.map(o => o.toFixed(2)).join(' ') };
+  });
+  await p.evaluate(() => closeSession()); await p.waitForTimeout(450);
+  ok('opening the session from «ابدأ» does not blink', blink.peak >= 0 && blink.dip > .95, JSON.stringify(blink));
+
+  // 18. «أنا» shows the real version (the service-worker cache number), not a fixed one
+  await p.evaluate(() => go('me')); await p.waitForTimeout(300);
+  const ver = await p.evaluate(() => { const t = document.getElementById('view-me').textContent.match(/الإصدار\s+(\S+)/); return t && t[1]; });
+  const swv = require('fs').readFileSync(require('path').join(__dirname, '..', 'sw.js'), 'utf8').match(/naqa-v(\d+)/)[1];
+  ok('«أنا» shows the release number', ver === new Intl.NumberFormat('ar-EG').format(+swv), ver + ' vs ' + swv);
+
   R.forEach(r => console.log(r));
   if (errs.length) { console.log(errs.join('\n')); }
   const fails = R.filter(r => r.startsWith('FAIL')).length + errs.length;

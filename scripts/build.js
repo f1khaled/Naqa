@@ -38,6 +38,8 @@ if (fs.existsSync(scripts)) {
 const hashes = f => { const p = path.join(root, 'keys', f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').map(l => l.split(' ')[0]).filter(h => /^[0-9a-f]{16}$/.test(h)) : []; };
 const valid = hashes('valid.txt'), revoked = hashes('revoked.txt');
 const b64 = list => Buffer.from(list.join(''), 'hex').toString('base64');
-fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('__ICONS__', JSON.stringify(icons)).replace('__AUDIO__', JSON.stringify(audio))
+// the version shown under «أنا» is the service-worker cache number, so it changes with every release
+const ver = +((fs.readFileSync(path.join(root, 'sw.js'), 'utf8').match(/naqa-v(\d+)/) || [])[1] || 0);
+fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('__VER__', ver).replace('__ICONS__', JSON.stringify(icons)).replace('__AUDIO__', JSON.stringify(audio))
   .replace('__KEYS__', JSON.stringify(b64(valid))).replace('__REVOKED__', JSON.stringify(b64(revoked))));
 console.log('index.html built with', Object.keys(icons).length, 'icons,', Object.keys(audio).length, 'voice messages and', valid.length, 'activation codes' + (revoked.length ? ' (' + revoked.length + ' revoked)' : ''));

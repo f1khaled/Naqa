@@ -1106,7 +1106,9 @@
        SESSION v15 — one disc, one guide, one ring. Everything centred.
        ========================================================= */
     .session { background: #04100E; background-image: radial-gradient(110% 60% at 50% 45%, #0B2B26 0%, #04100E 70%); animation: ssIn .25s ease-out both; }
-    .session:not(.flip) > * { animation: ssSettle .45s cubic-bezier(.2, .8, .2, 1) .08s backwards; }
+    /* only on a plain open: the flip from «ابدأ» has its own entrance (a :not(.flip) rule here
+       restarted this one when the flip ended, and the screen blinked a second in) */
+    .session.settle > * { animation: ssSettle .45s cubic-bezier(.2, .8, .2, 1) .08s backwards; }
     @keyframes ssSettle { from { opacity: 0; transform: scale(.96); } }
     .session.ss-ghost { pointer-events: none; animation: ssOut .35s ease-in forwards; }
     .session.ss-ghost > * { animation: none; }
@@ -1175,7 +1177,7 @@
     /* reduce motion: breathing is the tool itself, slow and centred — keep it */
     @media (prefers-reduced-motion: reduce) {
       .ss-disc { transition-duration: var(--dur) !important; }
-      .ss-stage.hold .ss-disc, .session:not(.flip) > * { animation: none !important; }
+      .ss-stage.hold .ss-disc, .session.settle > * { animation: none !important; }
       .ss-ring .prg { transition-duration: .3s !important; }
     }
 
@@ -3352,7 +3354,7 @@
         ${row('support', 'hand-heart', 'دعم إضافي آمن', 'بدائل النيكوتين الطبية والصيدلي')}
         ${row('share', 'share-2', 'شارك بطاقة إنجازك', 'صورة بشجرتك وأرقامك')}
       </div>
-      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ١٫٠</p>`;
+      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ${ar(__VER__)}</p>`;
     } else {
       html += patternsHTML(m);
     }
@@ -3609,7 +3611,9 @@
     drawProgress(0);
     clearInterval(sess.timer); sess.timer = setInterval(sessionTick, 250);
     sessionTick(); buzz(20);
+    clearTimeout(sess.settleT); se.classList.remove('settle');
     if (fromEl) flipIn(fromEl);
+    else { se.classList.add('settle'); sess.settleT = setTimeout(() => se.classList.remove('settle'), 700); }
   }
   // the breathing circle on «نجدة» becomes the session disc: same circle, now centre stage
   function flipIn(fromEl) {
@@ -3650,7 +3654,7 @@
     if (!se.hidden && !reduceMotion()) {
       const g = se.cloneNode(true);
       g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
-      g.classList.add('ss-ghost'); g.classList.remove('flip'); g.setAttribute('aria-hidden', 'true'); g.inert = true; delete g.dataset.modal;
+      g.classList.add('ss-ghost'); g.classList.remove('flip', 'settle'); g.setAttribute('aria-hidden', 'true'); g.inert = true; delete g.dataset.modal;
       se.after(g); setTimeout(() => g.remove(), 400);
     }
     breathStop(); clearInterval(sess.timer); sess.timer = null;
