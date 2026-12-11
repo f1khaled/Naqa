@@ -915,6 +915,24 @@
        MOTION v9
        ========================================================= */
     .sway { transform-box: view-box; transform-origin: 180px 176px; animation: sway 7s ease-in-out infinite; }
+    /* the morning moment: a new leaf grows from its stem, then a soft glint */
+    .lgrow { transform-box: fill-box; transform-origin: 50% 100%; animation: leafGrow .9s cubic-bezier(.34, 1.56, .64, 1) backwards; }
+    @keyframes leafGrow { from { transform: scale(0); opacity: 0; } 30% { opacity: 1; } }
+    .glint { transform-box: fill-box; transform-origin: center; opacity: 0; animation: glint .9s ease-out forwards; }
+    @keyframes glint { from { transform: scale(.3); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+    /* touch the tree: it rustles */
+    .sky.rustle .sway { animation: rustle .75s cubic-bezier(.3, .7, .4, 1); }
+    @keyframes rustle { 0% { transform: rotate(0); } 18% { transform: rotate(-2.6deg); } 42% { transform: rotate(2deg); } 66% { transform: rotate(-1deg); } 100% { transform: rotate(0); } }
+    .leaf-pop { position: absolute; z-index: 3; transform: translate(-50%, 0); padding: 4px 10px; border-radius: 99px; pointer-events: none;
+      background: rgba(255, 255, 255, .9); color: #0B3D33; font-size: min(.8235rem, 15px); font-weight: 700; white-space: nowrap; animation: leafPop 1.3s ease-out forwards; }
+    @keyframes leafPop { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.9); } 18% { opacity: 1; transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -14px); } }
+    /* life in the sky */
+    .meteor { opacity: 0; animation: meteor 19s linear infinite; }
+    @keyframes meteor { 0% { opacity: 0; transform: translate(290px, 18px); } 1% { opacity: 1; } 5% { opacity: 0; transform: translate(196px, 52px); } 100% { opacity: 0; transform: translate(196px, 52px); } }
+    .bird { animation: birdFly 30s linear infinite; }
+    @keyframes birdFly { from { transform: translate(-30px, 0); } 50% { transform: translate(180px, -10px); } to { transform: translate(400px, 4px); } }
+    .wing { transform-box: fill-box; transform-origin: center; animation: flap .55s ease-in-out infinite alternate; }
+    @keyframes flap { to { transform: scaleY(-.5); } }
     @keyframes sway { 0%, 100% { transform: rotate(-.9deg); } 50% { transform: rotate(.9deg); } }
     .cloud { animation: drift 38s ease-in-out infinite alternate; }
     @keyframes drift { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
@@ -1013,7 +1031,8 @@
     @keyframes launchIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 
     @media (prefers-reduced-motion: reduce) {
-      .sway, .cloud, .sun-glow, .celebrate .cel-scene svg { animation: none !important; }
+      .sway, .cloud, .sun-glow, .celebrate .cel-scene svg, .lgrow, .bird, .wing { animation: none !important; }
+      .meteor, .glint, .leaf-pop { display: none !important; }
       .celebrate .cel-body > * { animation-delay: 0s !important; }
     }
   
@@ -2084,7 +2103,7 @@
 
   function defaults() {
     return {
-      v: 5, seen: {}, trustBefore: 0, mapDay: 0, heroSeen: null, onboarded: false, name: '', supporter: { name: '', phone: '' }, legendSeen: false,
+      v: 5, seen: {}, trustBefore: 0, mapDay: 0, heroSeen: null, leafSeen: null, onboarded: false, name: '', supporter: { name: '', phone: '' }, legendSeen: false,
       quitMode: 'cold_turkey', startDateISO: new Date().toISOString(),
       dailyPouches: 10, pouchMg: 10, canPrice: 25, pouchesPerCan: 20, currency: 'ر.س',
       goalName: 'سماعة رأس عازلة للضوضاء', goalPrice: 1200,
@@ -2489,6 +2508,7 @@
         <linearGradient id="leafA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mixL('#1C8F72', '#3FD3A8')}"/><stop offset="1" stop-color="${mixL('#0A5544', '#0E8566')}"/></linearGradient>
         <linearGradient id="leafB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mixL('#5DBA9C', '#9BEBCF')}"/><stop offset="1" stop-color="${mixL('#1E7A60', '#34AE8A')}"/></linearGradient>
         <radialGradient id="fruitG" cx=".35" cy=".3"><stop offset="0" stop-color="#FFE29A"/><stop offset=".55" stop-color="#FFB547"/><stop offset="1" stop-color="#E9822A"/></radialGradient>
+        <linearGradient id="metG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
         <radialGradient id="auraG"><stop offset="0" stop-color="#5FE0B8" stop-opacity=".28"/><stop offset="1" stop-color="#5FE0B8" stop-opacity="0"/></radialGradient>
       </defs>
       <rect width="360" height="240" fill="url(#skyG)"/>`;
@@ -2582,6 +2602,13 @@
         if (L.avail > D + .25) L = { x: tip.x + (k % 2 ? -8 : 8), y: tip.y + 2 - Math.floor((k - 1) / 2) * 6, rot: k % 2 ? -50 : 50 };
         pos.push([k, L]);
       }
+      // leaves new since the last look grow in (Today only); the first look ever just records them
+      let fresh = new Set();
+      if (opts.hero && !st) {
+        const ks = pos.map(([k]) => k);
+        if (Array.isArray(state.leafSeen)) fresh = new Set(ks.filter(k => !state.leafSeen.includes(k)));
+        if (fresh.size || !Array.isArray(state.leafSeen) || state.leafSeen.length !== ks.length) { state.leafSeen = ks; save(false); }
+      }
       s += `<g class="${st ? '' : 'sway'}">`;
       if (pos.length > 6) {
         const cx = pos.reduce((a, [, L]) => a + L.x, 0) / pos.length, cy = pos.reduce((a, [, L]) => a + L.y, 0) / pos.length;
@@ -2604,8 +2631,10 @@
       s += `<g fill="${mix('#3E2C22', '#6B4A36')}">${bark}</g><g stroke="${mix('#6E5442', '#A47C5E')}" fill="none" stroke-linecap="round" opacity=".7">${lit}</g>`;
       s += `<g fill="${mixL('#5FB89A', '#9BEBCF')}">${buds.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9"/>`).join('')}</g>`;
       pos.forEach(([k, L]) => {
-        const bud = !m.free && k === m.day, sc = bud ? .95 : 1.3;
-        s += `<g transform="translate(${L.x.toFixed(1)} ${L.y.toFixed(1)}) rotate(${L.rot + 90}) scale(${sc})"><g class="${bud && !st ? 'bud' : ''}"><path d="M0,-7.5 C5.2,-4.5 5.2,4 0,8 C-5.2,4 -5.2,-4.5 0,-7.5Z" fill="url(#leaf${k % 2 ? 'A' : 'B'})"/><path d="M0,-6 L0,6.5" stroke="#FFFFFF" stroke-width=".7" opacity=".35"/></g></g>`;
+        const bud = !m.free && k === m.day, sc = bud ? .95 : 1.3, gi = [...fresh].indexOf(k), dly = (.7 + gi * .35).toFixed(2);
+        const leaf = `<g class="${bud && !st ? 'bud' : ''}"><path d="M0,-7.5 C5.2,-4.5 5.2,4 0,8 C-5.2,4 -5.2,-4.5 0,-7.5Z" fill="url(#leaf${k % 2 ? 'A' : 'B'})"/><path d="M0,-6 L0,6.5" stroke="#FFFFFF" stroke-width=".7" opacity=".35"/></g>`;
+        s += `<g transform="translate(${L.x.toFixed(1)} ${L.y.toFixed(1)}) rotate(${L.rot + 90}) scale(${sc})">${gi < 0 ? leaf : `<g class="lgrow" style="animation-delay:${dly}s">${leaf}</g>`}</g>`;
+        if (gi >= 0) s += `<circle class="glint" style="animation-delay:${(+dly + .35).toFixed(2)}s" cx="${L.x.toFixed(1)}" cy="${L.y.toFixed(1)}" r="9" fill="none" stroke="#C8FFEE" stroke-width="1.2"/>`;
         if (k <= 30 && state.completedChallenges[k]) s += `<g transform="translate(${(L.x + 4).toFixed(1)} ${(L.y + 3).toFixed(1)})"><g class="${!st && k === justFruit ? 'fruit-pop' : ''}"><path d="M0,0 q1.4,2.4 .4,4.6" stroke="${mix('#5A4535', '#6B4A36')}" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx=".4" cy="8.2" r="3.8" fill="url(#fruitG)"/><circle cx="-.8" cy="6.9" r="1" fill="#FFF7DD" opacity=".9"/></g></g>`;
       });
       DAYS.filter(d => d.ms && d.day < m.day + (m.free ? 1 : 0)).forEach(d => {
@@ -2616,6 +2645,8 @@
       s += '</g>';
     }
     s += '</g>';
+    if (!st && dl < .3) s += `<g class="meteor" style="animation-delay:${(4 + (now.getMinutes() % 7)).toFixed(0)}s"><path d="M0,0 L-34,-12" stroke="url(#metG)" stroke-width="1.6" stroke-linecap="round"/><circle r="1.4" fill="#FFFFFF"/></g>`;
+    if (!st && dl >= .3 && hour >= 5 && hour < 10.5) s += `<g fill="none" stroke="${mix('#22313B', '#2E3E48')}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` + [[0, 78, 1.6], [-18, 69, 1.3], [-34, 85, 1.1]].map(([dx, y, k], i) => `<g class="bird" style="animation-delay:-${(i * .9).toFixed(1)}s"><g transform="translate(${dx} ${y}) scale(${k})"><path class="wing" style="animation-delay:-${(i * .17).toFixed(2)}s" d="M-6,0 Q-3,-3.5 0,0 Q3,-3.5 6,0"/></g></g>`).join('') + '</g>';
     if (dl < .35 && !st) s += '<g fill="#FFE9A8">' + [[110, 150], [252, 140], [150, 110], [220, 120], [80, 175], [285, 168]].map(([x, y], i) => `<circle class="firefly" style="animation-delay:${i * .9}s" cx="${x}" cy="${y}" r="1.5"/>`).join('') + '</g>';
     s += '</svg>';
     if (opts.idp) s = s.replace(/id="([A-Za-z]+)"/g, `id="${opts.idp}$1"`).replace(/url\(#/g, `url(#${opts.idp}`);
@@ -2629,6 +2660,20 @@
     if (u) return `${n ? leavesW(n) : 'ما فيه أوراق بعد'} — ${u === 1 ? 'يوم واحد ما أكّدته' : daysW(u) + ' ما أكّدتها'}`;
     const what = m.gradual ? 'في خطتك' : state.useNRT ? 'بلا أظرف' : 'بلا نيكوتين';
     return n ? `${leavesW(n)} — ورقة لكل يوم كامل ${what}` : `أول ورقة تنبت اليوم — ورقة لكل يوم كامل ${what}`;
+  }
+  function treeTouch(btn) {
+    const tree = btn && $('.sway', btn);
+    if (!tree || reduceMotion()) { openLegend(); return; }
+    btn.classList.remove('rustle'); void btn.offsetWidth; btn.classList.add('rustle');
+    setTimeout(() => btn.classList.remove('rustle'), 800);
+    buzz(12);
+    const m = metrics(), n = cleanDays(m), r = tree.getBoundingClientRect(), b = btn.getBoundingClientRect();
+    const pop = document.createElement('span');
+    pop.className = 'leaf-pop'; pop.setAttribute('aria-hidden', 'true');
+    pop.textContent = n ? leavesW(n) + (m.free ? '' : ' — وتكبر') : 'أول ورقة تنبت اليوم';
+    pop.style.left = (r.left + r.width / 2 - b.left) + 'px'; pop.style.top = Math.max(8, r.top - b.top - 6) + 'px';
+    btn.appendChild(pop); setTimeout(() => pop.remove(), 1400);
+    setTimeout(openLegend, 320);
   }
   function openLegend() {
     const sw = (inner) => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" style="flex-shrink:0">${inner}</svg>`;
@@ -3354,7 +3399,7 @@
         ${row('support', 'hand-heart', 'دعم إضافي آمن', 'بدائل النيكوتين الطبية والصيدلي')}
         ${row('share', 'share-2', 'شارك بطاقة إنجازك', 'صورة بشجرتك وأرقامك')}
       </div>
-      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ${ar(27)}</p>`;
+      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ${ar(28)}</p>`;
     } else {
       html += patternsHTML(m);
     }
@@ -3988,7 +4033,7 @@
       RENDER.today();
     },
     settings: () => openSettings(),
-    legend: () => openLegend(),
+    legend: el => treeTouch(el),
     legendOk: () => { state.legendSeen = true; save(); closeSheet(); if (currentTab === 'today') RENDER.today(); },
     usedPouch: () => openUsed(),
     symptoms: () => openSymptoms(),

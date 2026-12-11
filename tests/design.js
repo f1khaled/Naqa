@@ -181,6 +181,25 @@ const URL = process.env.NAQA_URL || 'http://localhost:8765/index.html';
   const swv = require('fs').readFileSync(require('path').join(__dirname, '..', 'sw.js'), 'utf8').match(/naqa-v(\d+)/)[1];
   ok('«أنا» shows the release number', ver === new Intl.NumberFormat('ar-EG').format(+swv), ver + ' vs ' + swv);
 
+  // 19. the morning moment: leaves the user has not seen yet grow in, once
+  await setUser({ quitMode: 'cold_turkey' }, 12.3);
+  await p.evaluate(() => { state.leafSeen = state.leafSeen.slice(0, -2); save(); });
+  await p.reload(); await p.waitForTimeout(600);
+  const grow = await p.evaluate(() => { const first = document.querySelectorAll('#view-today .lgrow').length, glint = document.querySelectorAll('#view-today .glint').length; RENDER.today(); return { first, glint, again: document.querySelectorAll('#view-today .lgrow').length }; });
+  ok('new leaves grow in once, with a glint', grow.first === 2 && grow.glint === 2 && grow.again === 0, JSON.stringify(grow));
+
+  // 20. touching the tree rustles it and shows its leaves, then the legend opens
+  await p.click('#view-today .sky'); await p.waitForTimeout(120);
+  const touch = await p.evaluate(() => ({ rustle: document.querySelector('#view-today .sky').classList.contains('rustle'), pop: (document.querySelector('#view-today .leaf-pop') || {}).textContent || '', sheet: !document.getElementById('sheet-layer').hidden }));
+  await p.waitForTimeout(600);
+  const legend = await p.evaluate(() => !document.getElementById('sheet-layer').hidden);
+  await p.evaluate(() => closeSheet()); await p.waitForTimeout(450);
+  ok('touching the tree rustles it, then explains it', touch.rustle && /ورق/.test(touch.pop) && !touch.sheet && legend, JSON.stringify({ touch, legend }));
+
+  // 21. life in the sky: a shooting star at night, birds in the morning, none on the still share card
+  const life = await p.evaluate(() => { const m = metrics(); return { night: sceneSVG(m, { hour: 22 }).includes('class="meteor"'), morning: sceneSVG(m, { hour: 8 }).includes('class="bird"'), noon: sceneSVG(m, { hour: 13 }).includes('class="bird"'), still: /meteor|class="bird"|lgrow/.test(sceneSVG(m, { static: true, hour: 22 }) + sceneSVG(m, { static: true, hour: 8 })) }; });
+  ok('a shooting star at night and birds in the morning', life.night && life.morning && !life.noon && !life.still, JSON.stringify(life));
+
   R.forEach(r => console.log(r));
   if (errs.length) { console.log(errs.join('\n')); }
   const fails = R.filter(r => r.startsWith('FAIL')).length + errs.length;

@@ -91,7 +91,7 @@ const fs = require('fs');
     const r = unknownDays(metrics()).length === 0 && state.v === 5; state = keep; return r;
   }));
   await tab('today'); await shot('06-today'); await shot('06-today-full', true);
-  await p.click('#view-today .sky'); await p.waitForTimeout(400);
+  await p.click('#view-today .sky'); await p.waitForTimeout(800);
   const cap = await p.textContent('#sheet-body p.small'), leavesTxt = await p.evaluate(n => leavesW(n), honestB.clean);
   ok('caption counts confirmed days', cap.includes(leavesTxt), cap);
   await p.evaluate(() => closeSheet()); await p.waitForTimeout(350);
