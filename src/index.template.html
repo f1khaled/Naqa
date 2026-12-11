@@ -2314,7 +2314,7 @@
   let TREE = null;
   function buildTree() {
     const r = rng(7301);
-    // the crown is made of leafy tufts, one for each clean day: centre first, so it fills outward.
+    // the crown is made of leaves, one for each clean day: centre first, so it fills outward.
     // 30 for the challenge, then 40 more that thicken and widen it during the guard weeks
     const tuft = [];
     const put = (n, rx, ry, cy, off, r0) => {
@@ -2640,32 +2640,32 @@
       s += `<path d="M164,180.5 C170.5,179.5 173.6,175.5 174.3,168 C175.2,158 175.9,148 176.4,138 Q178,131 180,128 Q182,131 183.6,138 C184.1,148 184.8,158 185.7,168 C186.4,175.5 189.5,179.5 196,180.5 Q180,184 164,180.5Z" fill="${bk}"/>
         <path d="M${P(180 + lx * 3.2, 177)} C${P(180 + lx * 3.6, 166)} ${P(180 + lx * 2.6, 152)} ${P(180 + lx * 2, 138)}" stroke="${bkL}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
         <g stroke="${bkD}" stroke-width=".9" fill="none" stroke-linecap="round" opacity=".55"><path d="M178.2,176 C177.6,166 178.6,153 178.1,142 M182.4,173 C182.9,164 182,154 182.6,146 M173,179 q3,-2 4.6,-6 M187,179 q-3,-2 -4.4,-6"/><ellipse cx="181.2" cy="158" rx="1.1" ry="1.9"/></g>`;
-      // the crown: one tuft for each clean day, drawn back to front, shaded below and lit toward the light
-      const C = { d: mix('#0F3C34', '#217A58'), m: mix('#175848', '#2E9A6E'), l: mix('#22735F', '#4FBA85'), s: mix('#3E9A85', '#A9EBC4') };
-      const yTop = 50, yBot = 136;
-      const tuftSVG = (T, small) => {
-        const R = T.r * (small ? .55 : 1), sh = clamp((T.y - yTop) / (yBot - yTop), 0, 1);
-        const md = lerpHex(C.m, C.d, sh * .45), lt = lerpHex(C.l, C.m, sh * .55);
-        const lob = [[-.46, .14, .7], [.45, .17, .68], [.02, -.27, .8]];
-        const c = (x, y, q, f) => `<circle cx="${f1(x * R)}" cy="${f1(y * R)}" r="${f1(q * R)}" fill="${f}"/>`;
-        const leafy = a => { const rad = a * Math.PI / 180, x = Math.cos(rad) * R * .92, y = Math.sin(rad) * R * .82 - R * .1; return `<path transform="translate(${f1(x)} ${f1(y)}) rotate(${(a + 90).toFixed(0)}) scale(${f2(R / 12)})" d="M0,1.5 C2.6,-.6 2.4,-4.6 0,-7 C-2.4,-4.6 -2.6,-.6 0,1.5Z" fill="${md}"/>`; };
-        const a0 = -150 + T.j * 40;
-        // small leaves catch the light on the lit side of each tuft
-        const lf = (x, y, a, k, f) => `<path transform="translate(${f1(x * R)} ${f1(y * R)}) rotate(${a}) scale(${f2(R / 12 * k)})" d="M0,1.5 C2.4,-.6 2.2,-4.4 0,-6.6 C-2.2,-4.4 -2.4,-.6 0,1.5Z" fill="${f}"/>`;
-        return lob.map(([x, y, q]) => c(x + .05, y + .2, q, C.d)).join('') + leafy(a0) + leafy(a0 + 62) + leafy(a0 + 118 + T.j * 20)
-          + lob.map(([x, y, q]) => c(x, y, q, md)).join('')
-          + c(lx * .3, -.38, .3, lt) + c(lx * .02 - .04, -.46, .24, lt) + c(lx * .5, -.16, .2, lt)
-          + lf(lx * .32, -.56, (lx * 30 + T.j * 40 - 20).toFixed(0), 1, C.s) + lf(lx * .62, -.3, (lx * 70).toFixed(0), .8, lt) + lf(-.1, -.1, (T.j * 90 - 45).toFixed(0), .75, lt)
-          + c(-lx * .4, .16, .07, C.s);
+      // the crown: one leaf for each clean day, the same leaf as on the map and the icon, pointing out from the
+      // fork; drawn back to front, each with its own shadow, darker low in the crown and lit on the side facing the light
+      const C = { d: mix('#0C352E', '#1B6E50'), m: mix('#17574A', '#2E9A6E'), l: mix('#24806B', '#5CCB93'), s: mix('#5DB39E', '#D2FBE5') };
+      const yTop = 50, yBot = 136, LEAF = 'M0,-7.5 C5.2,-4.5 5.2,4 0,8 C-5.2,4 -5.2,-4.5 0,-7.5Z';
+      const ang = T => Math.atan2(T.y - 126, T.x - 180) * 180 / Math.PI + 90 + (T.j - .5) * 36;
+      let twigs = '';
+      pos.forEach(([k, T]) => {
+        const a = (ang(T) - 90) * Math.PI / 180, bx = T.x - Math.cos(a) * 12, by = T.y - Math.sin(a) * 12;
+        twigs += `M${P(T.x - Math.cos(a) * 6, T.y - Math.sin(a) * 6)} Q${P(bx + (T.j - .5) * 4, by)} ${P(bx - Math.cos(a) * 4, by - Math.sin(a) * 4)} `;
+      });
+      if (twigs) s += `<path d="${twigs}" stroke="${bk}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+      const leafSVG = (T, rot, small) => {
+        const sh = clamp((T.y - yTop) / (yBot - yTop), 0, 1), md = lerpHex(C.m, C.d, sh * .5), lt = lerpHex(C.l, C.m, sh * .5);
+        const right = Math.cos(rot * Math.PI / 180) * lx >= 0;
+        const half = right ? 'M0,-7.5 C5.2,-4.5 5.2,4 0,8Z' : 'M0,8 C-5.2,4 -5.2,-4.5 0,-7.5Z';
+        return `<g transform="scale(${small ? 1 : 1.62})"><path d="${LEAF}" transform="translate(${f2(.8 * Math.cos(rot * Math.PI / 180) + 1.1 * Math.sin(rot * Math.PI / 180))} ${f2(1.4 * Math.cos(rot * Math.PI / 180) - .6 * Math.sin(rot * Math.PI / 180))})" fill="${C.d}" opacity=".55"/><path d="${LEAF}" fill="${md}"/><path d="${half}" fill="${lt}"/>
+          <path d="M0,-5.6 L0,6.4 M0,-1.6 L${right ? 2.6 : -2.6},-4 M0,2 L${right ? 2.9 : -2.9},-.4 M0,-1.6 L${right ? -2.6 : 2.6},-4 M0,2 L${right ? -2.9 : 2.9},-.4" stroke="${C.s}" stroke-width=".55" stroke-linecap="round" fill="none" opacity=".5"/></g>`;
       };
       const order = pos.slice().sort((a, b) => b[1].y - a[1].y);
       order.forEach(([k, T]) => {
-        const bud = !m.free && k === m.day, gi = freshL.indexOf(k), dly = (.7 + gi * .35).toFixed(2);
-        const body = `<g class="${bud && !st ? 'bud' : ''}">${tuftSVG(T, bud)}</g>`;
-        s += `<g transform="translate(${f1(T.x)} ${f1(T.y)})">${gi < 0 ? body : `<g class="lgrow" style="animation-delay:${dly}s">${body}</g>`}</g>`;
-        if (gi >= 0) s += `<circle class="glint" style="animation-delay:${(+dly + .35).toFixed(2)}s" cx="${f1(T.x)}" cy="${f1(T.y)}" r="${f1(T.r * 1.1)}" fill="none" stroke="#C8FFEE" stroke-width="1.2"/>`;
+        const bud = !m.free && k === m.day, gi = freshL.indexOf(k), dly = (.7 + gi * .35).toFixed(2), rot = ang(T);
+        const body = `<g class="${bud && !st ? 'bud' : ''}">${leafSVG(T, rot, bud)}</g>`;
+        s += `<g transform="translate(${f1(T.x)} ${f1(T.y)}) rotate(${rot.toFixed(0)})">${gi < 0 ? body : `<g class="lgrow" style="animation-delay:${dly}s">${body}</g>`}</g>`;
+        if (gi >= 0) s += `<circle class="glint" style="animation-delay:${(+dly + .35).toFixed(2)}s" cx="${f1(T.x)}" cy="${f1(T.y)}" r="13" fill="none" stroke="#C8FFEE" stroke-width="1.2"/>`;
       });
-      // fruit hangs below the tuft of each challenge done; a flower opens on each milestone's tuft
+      // fruit hangs below the leaf of each challenge done; a flower opens on each milestone's leaf
       pos.forEach(([k, T]) => {
         if (k <= 30 && state.completedChallenges[k]) s += `<g transform="translate(${f1(T.x + T.r * .3)} ${f1(T.y + T.r * .45)})"><g class="${!st && k === justFruit ? 'fruit-pop' : ''}"><path d="M0,0 q1.4,2.4 .4,4.6" stroke="${bkD}" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx=".4" cy="8.2" r="3.9" fill="url(#fruitG)"/><circle cx="-.9" cy="6.9" r="1.1" fill="#FFF7DD" opacity=".9"/></g></g>`;
       });
