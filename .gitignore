@@ -5,3 +5,4 @@ tests/output/
 *codes*.csv
 *codes*.txt
 !scripts/codes.js
+_site/

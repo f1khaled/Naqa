@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node scripts/build.js",
     "serve": "python3 -m http.server 8765",
+    "site": "rm -rf _site && mkdir _site && cp index.html manifest.webmanifest sw.js _site/ && cp -r icons media fonts _site/ && touch _site/.nojekyll",
     "test": "node tests/regression.js && node tests/audio.js && node tests/gate.js && node tests/fixes.js && node tests/design.js && node tests/click-all.js"
   },
   "devDependencies": { "lucide-static": "0.460.0" }

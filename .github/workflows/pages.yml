@@ -23,11 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Prepare site
-        run: |
-          mkdir _site
-          cp index.html manifest.webmanifest sw.js _site/
-          cp -r icons media fonts _site/
-          touch _site/.nojekyll
+        run: npm run site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
