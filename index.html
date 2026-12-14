@@ -1161,6 +1161,10 @@
     .ss-word { font-size: 1.5294rem; font-weight: 800; line-height: 1.2; }
     .ss-count { font-size: 1.0588rem; font-weight: 700; opacity: .6; min-height: 22px; }
     .ss-phase { margin: 0; min-height: 44px; max-width: 300px; font-size: 0.8824rem; font-weight: 500; line-height: 1.5; text-align: center; color: rgba(234, 247, 244, .72); }
+    .ss-phase.out { opacity: 0; transform: translateY(-6px); filter: blur(4px); transition: opacity .35s ease, transform .35s ease, filter .35s ease; }
+    .ss-phase span { display: inline-block; }
+    .ss-phase.in span { animation: phIn .6s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * .07s) backwards; }
+    @keyframes phIn { from { opacity: 0; transform: translateY(6px); filter: blur(5px); } }
     .ss-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .session .ss-link { justify-content: center; white-space: nowrap; min-height: 46px; padding: 8px 10px; border-radius: 14px; background: rgba(255, 255, 255, .07); color: rgba(255, 255, 255, .9); font-size: 0.8235rem; }
     .ss-done { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; border-radius: 16px; background: #8CF0D9; color: #03241F; font-size: 1rem; font-weight: 700; }
@@ -3462,7 +3466,7 @@
         ${row('support', 'hand-heart', 'دعم إضافي آمن', 'بدائل النيكوتين الطبية والصيدلي')}
         ${row('share', 'share-2', 'شارك بطاقة إنجازك', 'صورة بشجرتك وأرقامك')}
       </div>
-      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ${ar(33)}</p>`;
+      <p class="xs muted center" style="margin:6px 0 0">نَقَاء — الإصدار ${ar(34)}</p>`;
     } else {
       html += patternsHTML(m);
     }
@@ -3747,8 +3751,28 @@
     $('#ss-timer').textContent = ar(Math.floor(s / 60) + ':' + pad2(s % 60));
     const t = SESSION_LEN - sess.left;
     drawProgress(t);
-    $('#ss-phase').textContent = t < 35 ? 'الرغبة تزيد — تنفّس معها ولا تقاومها' : t < 70 ? 'أنت في القمّة — أكثر من كذا ما بتزيد' : sess.left > 0 ? 'الرغبة تخف — كمّل' : 'عدّيتها.';
+    phaseLine(sess.left > 0 ? cheerAt(t) : 'عدّيتها.');
     if (sess.left <= 0) { clearInterval(sess.timer); sess.timer = null; finishSession(true); }
+  }
+  // the line under the disc: a new encouragement every 9 seconds, matched to where the urge is
+  const CHEER = {
+    rise: ['الرغبة تزيد — تنفّس معها ولا تقاومها', 'أنت أقوى من الرغبة', 'هي موجة… وبتعدّي', 'كل نفس يقرّبك'],
+    peak: ['أنت في القمّة — أكثر من كذا ما بتزيد', 'اللي عدّاها مرة، يعدّيها كل مرة', 'ما تحتاجه… أنت بس متعوّد عليه', 'شجرتك تنتظر ورقتها'],
+    ease: ['الرغبة تخف — كمّل', 'جسمك يشكرك على هالدقايق', 'كمّل، أنت قدّها', 'شوي وتعدّي', 'أنت تتعلّم إنك ما تحتاجه']
+  };
+  function cheerAt(t) {
+    const k = Math.floor(t / 9), name = (state.name || '').trim().split(/\s+/)[0];
+    if (k === 1 && name) return name + '، أنت أقوى من الرغبة';
+    const pool = t < 36 ? CHEER.rise : t < 72 ? CHEER.peak : CHEER.ease, i = t < 36 ? k : t < 72 ? k - 4 : k - 8;
+    return pool[i % pool.length];
+  }
+  function phaseLine(text) {
+    const el = $('#ss-phase'); if (!el || (el._want || el.dataset.t) === text) return;
+    el._want = text;
+    const swap = () => { el._want = null; el.dataset.t = text; el.innerHTML = text.split(' ').map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(' '); el.classList.remove('out'); el.classList.add('in'); };
+    clearTimeout(el._t);
+    if (!el.dataset.t || reduceMotion()) return swap();
+    el.classList.remove('in'); el.classList.add('out'); el._t = setTimeout(swap, 380);
   }
   function drawProgress(t) { const c = $('#ss-prog'); if (c) c.style.strokeDashoffset = (1 - clamp(t / SESSION_LEN, 0, 1)).toFixed(4); }
   function finishSession(auto) {
